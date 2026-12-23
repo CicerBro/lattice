@@ -54,6 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     initial_state=[dict(type="m.room.encryption", state_key="",
                                         content=dict(algorithm="m.megolm.v1.aes-sha2"))]))["room_id"]
         call(f"rooms/{room}/join", {}, b)
+        park = call("createRoom", dict(name="Park", room_alias_name="park", preset="public_chat"), b)["room_id"]
         history = call("createRoom", dict(name="History"))["room_id"]
         space = call("createRoom", dict(name="Studio", creation_content={"type": "m.space"}))["room_id"]
         call(f"rooms/{space}/state/m.room.avatar", {"url": avatar}, method="PUT")
@@ -64,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for n in range(65):
             call(f"rooms/{history}/send/m.room.message/{n}", dict(msgtype="m.text", body=str(n)), method="PUT")
         subprocess.run([binary], check=True, timeout=90,
-                       env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room, TEST_HISTORY=history))
+                       env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room, TEST_HISTORY=history, TEST_PARK=park))
         events = requests.get(api + f"rooms/{room}/messages?dir=b&limit=5", headers=a).json()["chunk"]
         assert any(e["type"]=="m.room.encrypted" for e in events)
         assert not any(e["type"]=="m.room.message" for e in events)

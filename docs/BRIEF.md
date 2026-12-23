@@ -10,6 +10,9 @@ A browser tab running Cinny.
 3. Exchange text, replies, emoji reactions and attachments in encrypted conversations.
 4. Verify another session and recover backed-up message keys.
 5. Find unread conversations and mentions, control receipt sharing and opt into notifications.
+6. Edit, remove and find messages. Sync favourites through the account.
+7. Respond to invites, create chats and navigate nested Spaces.
+8. Play supported audio and video in context.
 
 ## Data
 The Matrix Rust SDK owns crypto, events and SQLite state. Keychain stores the session and database passphrase. Keep one live conversation and lightweight room summaries in Swift.
@@ -27,4 +30,4 @@ Discord screenshot supplied in chat, Cinny navigation.
 Dark compact chat with a rail, room list, flat timeline and inset composer. Preserve space for reading.
 
 ## Later
-Calls, multi-account switching, administration and full Space hierarchies.
+Calls, multi-account switching, moderation and Space administration.

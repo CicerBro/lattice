@@ -1,3 +1,19 @@
+# Milestones 5 to 7
+
+The release tests use the original Mac and SwiftPM toolchain. The server now includes three joined Space levels and additional room, membership and media activity. Timings are local estimates. They do not measure display latency or remote homeserver performance.
+
+- Five repeated text height passes over 1,135 rows had a median of 15.81 ms before caching and 1.03 ms after. The sum of the heights across all five passes stayed at 488,060 points. Edits and width changes invalidate the affected measurements.
+- A 32-request loader probe cancelled half its simulated requests after 15 ms. All 32 started concurrently in the original implementation. With the new scheduler, 16 started with at most four concurrent requests. This test measures scheduling, not bytes saved.
+- On the same milestone 7 fixture, waiting for the SwiftUI view task yielded 88.2 ms p95 from selection to first model update. Starting the subscription at selection yielded 81.9 ms. Both observations are from 500-switch runs. The milestone 4 number was 66.0 ms with a smaller fixture.
+- The initial 200-switch preview measured 282 MiB at startup, 262 MiB during interaction and 88 MiB at rest. A milestone 7 comparison run showed 273, 255 and 83 MiB respectively. During a 235 MiB sample, macOS attributed 171 MiB to unmapped graphics memory. These peaks vary, and one live development run sampled 304 MiB after 100 switches. Short tests do not establish a memory ceiling.
+- Stripping local symbols from the packaged executable reduced its size from about 72 to 50 MiB. The original SwiftPM product keeps its symbols.
+
+## Final local release 0.7.0
+
+The arm64 release on the expanded loopback fixture measured 103 MiB initially, 104 MiB at 100 switches, 108 MiB at 250, 114 MiB at 500 and 115 MiB after three seconds of rest. Room selection to first model update was 78.6 ms at p95. The test waits for both fixture room IDs and checks the selected room before timing. A previous run had only six initial messages. Waiting for two rooms by count did not establish that the intended rooms were both present.
+
+The preview check used 63 MiB initially, 80 MiB after 100 switches and 85 MiB after scrolling 1,135 rows. Scroll and layout p95 was 1.48 ms. The repeated height pass took 0.72 ms at median. In a separate sampled run the launch peak was 274 MiB, the 200-switch peak was 257 MiB and the footprint after four seconds of rest was 86 MiB. Window graphics still need investigation.
+
 # Milestone 4 memory investigation
 
 Run `python3 tools/profile.py --rooms-only` for 200 switches and four seconds of rest. Omit the option for the profile cards, typing, room changes and scrolling test. The sampler launches a fresh preview, samples physical and resident memory every 25 ms and captures macOS footprint reports in a temporary directory. These tests never attach to the signed-in process.

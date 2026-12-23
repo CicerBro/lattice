@@ -160,4 +160,4 @@ Status: done
 ### S-28 Release preparation
 UX: Provide a versioned signed build with repeatable verification and packaging.
 - [self] Check the installed bundle, distribution archive, snapshots and performance.
-Status: doing
+Status: done

@@ -16,6 +16,11 @@ trap 'rm -rf "$temp"' EXIT
 contents="$temp/Lattice.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp "$bin" "$contents/MacOS/Lattice"
+if [[ "$config" == release ]]; then
+    # Keep the original in SwiftPM for diagnosis. Sign the stripped copy below.
+    strip -S -x -no_code_signature_warning "$contents/MacOS/Lattice"
+fi
+install -m 644 .build/checkouts/matrix-rust-components-swift/LICENSE "$contents/Resources/MatrixRustSDK-LICENSE.txt"
 sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" Info.plist.in > "$contents/Info.plist"
 if xcrun --find actool >/dev/null 2>&1; then
     tools/make_icon.sh

@@ -20,6 +20,14 @@ ReadingPosition checks window focus, visibility, the bottom row and a 650 ms dwe
 
 AppKit reuses the table, message cells and text editor. Pictures coalesces requests by source and uses NSCache with a 32 MiB cost target and 512 entries per session. Views keep their displayed images. These limits exclude in-flight transfers and SDK storage.
 
+## Room and media lifecycle
+
+The list projection keeps invitation positions intact. Chat derives joined rooms and pending invitations separately. SpaceObserver coalesces changes and reads child events from the local SDK state. SpaceGraph follows each edge iteratively with cycle detection and tracks the parents of shared children.
+
+RoomFind searches loaded messages on a concurrent executor. A selection change clears its results. The table caches text measurements by row identity, current width and text for up to 4,096 entries. Reused rows refresh the remaining geometry independently. Pictures bounds concurrent work at four loads per session and rechecks cancellation after waiting.
+
+InlinePlayback allocates its AVPlayer on demand. A retained SDK file handle owns the temporary media during playback. Starting another player or removing the row stops the previous player and releases its item, observations and file. Saved downloads remain separate.
+
 ## Checks
 
 The Checks executable imports LatticeKit. A disposable Synapse instance exercises real SDK behavior. APP_SNAPSHOT selects the app's separate verification path for local fixtures, native controls and loopback performance measurements. Preview and snapshot modes bypass account restoration.

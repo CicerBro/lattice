@@ -43,3 +43,9 @@ RoomFind scans a snapshot of the active conversation off the main actor. The tab
 ## Milestone 6 check-in
 
 The SDK supplies a single ordered list for both invitations and joined rooms. SpaceGraph derives navigation from local child events, and the three-level test exercises the SDK boundary. Keep room actions in LatticeKit. Verify.swift is now over 350 lines, so move fixture rendering out when adding playback tests. Keep player lifetime independent of chat drafts.
+
+## Milestone 7 check-in
+
+SnapshotPages and PlaybackChecks now isolate fixture construction from Verify. The media controls depend on AVKit and LatticeKit's scoped PlaybackFile. Only LatticeKit owns SDK handles. The foreground timeline task starts from selection and cancellation follows the room's lifetime. Keep one live conversation. Before supporting long-running background playback, first design an explicit playback owner and test suspension and logout.
+
+The image scheduler now limits requests before they reach the loader. It skips work for rows that left the screen while waiting. The next performance investigation should target window graphics and the long-history retention policy. The 4,096-entry limit applies to text measurements, not loaded events.

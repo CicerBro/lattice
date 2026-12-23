@@ -28,4 +28,9 @@ func checkRooms(_ sync: DirectorySync, entries: inout [Channel], recipient: Acco
     require(try await recipient.open(direct).encrypted, "direct chat encrypted after accepting")
     require(try await creator.directChat(with: user) == direct, "reuse existing direct chat")
     try await recipient.leave(direct)
+    let park = try await recipient.join("#park:localhost")
+    let joined = try await changed(sync, entries: &entries, id: park, invited: false)
+    require(joined.id == ProcessInfo.processInfo.environment["TEST_PARK"] && !joined.invited,
+            "join the expected room by alias")
+    try await recipient.leave(park)
 }

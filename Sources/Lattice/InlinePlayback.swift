@@ -123,7 +123,7 @@ final class InlinePlayback: NSView {
     override func layout() {
         super.layout()
         let width = min(bounds.width, start.intrinsicContentSize.width + 12)
-        let height = min(bounds.height, start.intrinsicContentSize.height + 4)
+        let height = min(bounds.height, start.intrinsicContentSize.height + (file?.isVideo == true ? 20 : 4))
         start.frame = NSRect(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2,
                              width: width, height: height)
         view?.frame = NSRect(x: 0, y: 0, width: max(0, bounds.width - 32), height: bounds.height)
