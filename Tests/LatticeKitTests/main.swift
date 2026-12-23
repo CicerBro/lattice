@@ -71,6 +71,12 @@ func verify() async throws {
     let creds = try JSONDecoder().decode(Credentials.self, from: saved)
     let vault = Vault(service: "local.matrixmacos.Lattice.test." + UUID().uuidString)
     try await vault.save(creds)
+    do {
+        try await vault.save(creds)
+        require(false, "duplicate session must not overwrite the original")
+    } catch SessionStorageError.alreadySaved {
+        require(try await vault.load()?.device == creds.device, "duplicate Keychain item preserves the original device")
+    }
     let loaded = try await vault.load()
     try await vault.clear()
     require(try await vault.load() == nil, "isolated Keychain cleanup")

@@ -227,6 +227,33 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     exit(0)
 }
 
+private func checkPreviewExit(server: String, password: String) async throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let vault = Vault(service: "local.matrixmacos.Lattice.test." + UUID().uuidString)
+    let probe = Chat(vault: vault, root: root)
+    probe.demo()
+    await probe.exitPreview()
+    guard !probe.joined, !probe.hasSavedSession, !probe.busy else { exit(97) }
+    func saveDevice() async throws -> Credentials {
+        let client = try await Account.login(server, username: "anna", password: password, root: root)
+        try await vault.save(client.credentials)
+        return client.credentials
+    }
+    let saved = try await saveDevice()
+    do {
+        probe.demo()
+        await probe.exitPreview()
+        guard probe.account?.credentials.device == saved.device, !probe.preview, probe.hasSavedSession else { exit(98) }
+        await probe.end()
+        guard try await vault.load() == nil else { exit(99) }
+    } catch {
+        try? await vault.clear()
+        throw error
+    }
+    print("PASS preview exit offers fresh login or restores the original Matrix device")
+}
+
 // A disposable loopback account only. The test never saves the session in the user vault.
 private func syncedBenchmark(_ chat: Chat, _ content: NSView, _ preferences: Preferences) async {
     let env = ProcessInfo.processInfo.environment
@@ -280,6 +307,7 @@ private func syncedBenchmark(_ chat: Chat, _ content: NSView, _ preferences: Pre
         await chat.directory?.stop()
         try await client.logout()
         try await client.eraseLocalData()
+        try await checkPreviewExit(server: "http://127.0.0.1:18447", password: password)
     } catch { print("FAIL loopback test"); exit(17) }
 }
 

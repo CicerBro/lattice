@@ -149,7 +149,7 @@ struct Login: View {
                         Task { await chat.login(server, username.trimmingCharacters(in: .whitespaces), secret) }
                     }
                 } label: {
-                    Text(chat.hasSavedSession ? "Try again" : "Sign in")
+                    Text(chat.hasSavedSession ? "Resume session" : "Sign in")
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .background(Color.indigo, in: RoundedRectangle(cornerRadius: 12))

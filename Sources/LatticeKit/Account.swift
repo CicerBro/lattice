@@ -28,6 +28,22 @@ package struct Credentials: Codable, Sendable {
     }
 }
 
+package enum SessionStorageError: Error, Equatable {
+    case alreadySaved
+    case denied
+    case locked
+    case other(OSStatus)
+
+    init(_ status: OSStatus) {
+        switch status {
+        case errSecDuplicateItem: self = .alreadySaved
+        case errSecUserCanceled, errSecAuthFailed: self = .denied
+        case errSecInteractionNotAllowed, errSecNotAvailable: self = .locked
+        default: self = .other(status)
+        }
+    }
+}
+
 package actor Vault {
     private let service: String
     package init(service: String = "local.matrixmacos.Lattice") { self.service = service }
@@ -43,7 +59,8 @@ package actor Vault {
         var item: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &item)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else { throw Problem.keychain }
+        guard status == errSecSuccess else { throw SessionStorageError(status) }
+        guard let data = item as? Data else { throw Problem.keychain }
         return try JSONDecoder().decode(Credentials.self, from: data)
     }
 
@@ -51,12 +68,14 @@ package actor Vault {
         var request = query
         request[kSecValueData as String] = try JSONEncoder().encode(value)
         request[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        guard SecItemAdd(request as CFDictionary, nil) == errSecSuccess else { throw Problem.keychain }
+        // Never overwrite another device's store passphrase on a duplicate login.
+        let status = SecItemAdd(request as CFDictionary, nil)
+        guard status == errSecSuccess else { throw SessionStorageError(status) }
     }
 
     package func clear() throws {
         let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw Problem.keychain }
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw SessionStorageError(status) }
     }
 }
 

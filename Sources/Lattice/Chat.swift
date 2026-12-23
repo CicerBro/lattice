@@ -78,8 +78,13 @@ import LatticeKit
             (filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter)) }
     }
 
-    private let vault = Vault()
-    private let root = URL.applicationSupportDirectory.appending(path: "Lattice")
+    private let vault: Vault
+    private let root: URL
+
+    init(vault: Vault = Vault(), root: URL = URL.applicationSupportDirectory.appending(path: "Lattice")) {
+        self.vault = vault
+        self.root = root
+    }
     @ObservationIgnored private var syncing: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored var history = [String: [Post]]()
@@ -90,17 +95,44 @@ import LatticeKit
         notice = nil
         defer { busy = false }
         do {
-            if let saved = try await vault.load() {
-                hasSavedSession = true
-                begin(try await Account.restore(saved, root: root))
+            guard let saved = try await vault.load() else {
+                hasSavedSession = false
+                return
             }
+            hasSavedSession = true
+            begin(try await Account.restore(saved, root: root))
+        } catch let error as SessionStorageError {
+            hasSavedSession = true
+            storageNotice(error)
         } catch {
             hasSavedSession = true
-            notice = "Couldn’t open your saved session. Check Keychain access and try again."
+            notice = "Couldn’t open the saved Matrix session. Your Keychain entry is unchanged."
         }
     }
 
+    private func storageNotice(_ error: SessionStorageError) {
+        switch error {
+        case .alreadySaved:
+            hasSavedSession = true
+            notice = "A Matrix session is already saved on this Mac. Resume it before switching accounts."
+        case .denied:
+            notice = "Keychain access was denied. Try again and allow Lattice to access your session."
+        case .locked:
+            notice = "Keychain is unavailable. Unlock your login keychain and try again."
+        case .other(let status):
+            notice = "Couldn’t access your Matrix session in Keychain (error \(status))."
+        }
+    }
+
+    func exitPreview() async {
+        guard preview, !busy else { return }
+        await end()
+        // A preview launch skips restoration. Check for an existing device before offering login.
+        await restore()
+    }
+
     func login(_ server: String, _ username: String, _ password: String) async {
+        guard !busy, !joined else { return }
         busy = true
         notice = nil
         defer { busy = false }
@@ -110,14 +142,14 @@ import LatticeKit
             catch {
                 try? await client.logout()
                 try? await client.eraseLocalData()
-                throw Problem.keychain
+                throw error
             }
             hasSavedSession = true
             begin(client)
         } catch Problem.invalidServer {
             notice = "Enter an HTTPS homeserver URL."
-        } catch Problem.keychain {
-            notice = "Allow Keychain access to save this session."
+        } catch let error as SessionStorageError {
+            storageNotice(error)
         } catch {
             notice = "Sign-in failed. Check the server URL and password. This build requires password login and Sliding Sync."
         }

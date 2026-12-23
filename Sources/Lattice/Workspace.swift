@@ -93,7 +93,7 @@ struct Workspace: View {
             }
             Spacer(minLength: 4)
             if chat.preview {
-                Button("Exit preview") { Task { await chat.end() } }.foregroundStyle(Ink.accent)
+                Button("Exit preview") { Task { await chat.exitPreview() } }.foregroundStyle(Ink.accent)
             } else if ["Sync stopped", "Offline"].contains(chat.connection) {
                 Button("Reconnect") { chat.reconnect() }
             }
@@ -146,7 +146,7 @@ struct Workspace: View {
                     SettingsLink { Text("Settings…") }
                     Divider()
                     if chat.preview {
-                        Button("Exit preview") { Task { await chat.end() } }
+                        Button("Exit preview") { Task { await chat.exitPreview() } }
                     } else {
                         Button("Recover encrypted history…") { chat.recoveryOpen = true }
                         Button("Sign out…", role: .destructive) { confirmLogout = true }
