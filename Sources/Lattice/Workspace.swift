@@ -186,6 +186,9 @@ struct Workspace: View {
                 Text(room.title).font(.system(size: 16, weight: .medium, design: .rounded)).lineLimit(1).layoutPriority(1)
                 if preferences.showTopics, !room.topic.isEmpty { Text("·  " + room.topic).font(.system(size: 14, design: .rounded)).lineLimit(1).foregroundStyle(Ink.secondary) }
                 Spacer(minLength: 0)
+                Button { chat.find = chat.find == nil ? RoomFind() : nil } label: {
+                    Image(systemName: "magnifyingglass")
+                }.keyboardShortcut("f").help("Find messages (⌘F)").accessibilityLabel("Find messages")
                 if chat.active?.encrypted == true {
                     Image(systemName: "lock.fill").foregroundStyle(.green).help("End-to-end encrypted")
                 }
@@ -225,7 +228,8 @@ struct Workspace: View {
                         .help("Try the available keys again")
                 }.padding(12).background(Ink.box)
             }
-            MessageList(change: { chat.change = $0 }, unread: room.hasUnread, read: { event in
+            if let find = chat.find { FindBar(chat: chat, find: find) }
+            MessageList(match: chat.find?.current, change: { chat.change = $0 }, unread: room.hasUnread, read: { event in
                 chat.read(event, in: room.id, share: preferences.publicReceipts)
             }, download: chat.download, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
                 chat.replies[room.id] = quote

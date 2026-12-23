@@ -29,6 +29,7 @@ final class MessageCell: NSView {
     var marker = false
     private var quotedName = ""
     private var quotedTint = NSColor.secondaryLabelColor
+    var searchHit = false
     var highlighted = false
     var canReply = false
     var hovering = false
@@ -70,7 +71,10 @@ final class MessageCell: NSView {
                 withAttributes: [.font: NSFont.boldSystemFont(ofSize: 11), .foregroundColor: NSColor.systemRed])
             return
         }
-        if highlighted {
+        if searchHit {
+            NSColor.systemIndigo.withAlphaComponent(0.25).setFill()
+            bounds.fill()
+        } else if highlighted {
             let amber = NSColor(srgbRed: 0.918, green: 0.596, blue: 0, alpha: 1)
             amber.withAlphaComponent(0.09).setFill()
             NSRect(x: 0, y: 0, width: bounds.width - 16, height: bounds.height).fill()

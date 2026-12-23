@@ -158,6 +158,7 @@ struct PreferencesView: View {
             case .shortcuts:
                 Section("Navigation") {
                     LabeledContent("Open Settings", value: "⌘,")
+                    LabeledContent("Find messages", value: "⌘F")
                     LabeledContent("Find a room", value: "⌘K")
                 }
                 Section("Messages") {

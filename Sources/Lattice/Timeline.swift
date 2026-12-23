@@ -16,6 +16,7 @@ private final class TimelineScrollView: NSScrollView {
 }
 
 struct MessageList: NSViewRepresentable {
+    let match: String?
     let change: (MessageChange) -> Void
     let unread: Bool
     let read: (String) -> Void
@@ -71,6 +72,7 @@ struct MessageList: NSViewRepresentable {
         var user = ""
         var reply: ((Quote) -> Void)?
         var change: ((MessageChange) -> Void)?
+        var match: String?
         var jump = -1
         private var textHeights = [String: (body: String, height: CGFloat)]()
         private var measuredWidth: CGFloat = 0
@@ -110,6 +112,19 @@ struct MessageList: NSViewRepresentable {
             let incoming = model.posts
             let previous = posts
             posts = incoming
+            let oldMatch = match
+            match = model.match
+            defer {
+                if oldMatch != match {
+                    var indices = IndexSet()
+                    if let oldMatch, let i = posts.firstIndex(where: { $0.id == oldMatch }) { indices.insert(i + 1) }
+                    if let match, let i = posts.firstIndex(where: { $0.id == match }) {
+                        indices.insert(i + 1)
+                        table.scrollRowToVisible(i + 1)
+                    }
+                    table.reloadData(forRowIndexes: indices, columnIndexes: IndexSet(integer: 0))
+                }
+            }
 
             if previous.count == posts.count, !force {
                 var changed = IndexSet()
@@ -192,6 +207,7 @@ struct MessageList: NSViewRepresentable {
             let cell = table.makeView(withIdentifier: identifier, owner: nil) as? MessageCell ?? MessageCell()
             cell.identifier = identifier
             let post = posts[row-1]
+            cell.searchHit = post.id == match
             cell.configure(post, grouped(row-1), user, pictures: pictures)
             cell.portrait.load(cell.avatar.isHidden ? nil : post.avatar, from: pictures, radius: 20)
             cell.quotedPortrait.load(post.quote?.avatar, from: pictures, radius: 8)

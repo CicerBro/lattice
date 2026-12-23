@@ -68,9 +68,13 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
+        for page in ["login", "rooms", "find", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
+            if page == "find" {
+                chat.find = RoomFind()
+                chat.find?.query = "HILLS"
+            } else { chat.find = nil }
             if page == "edit", let post = chat.posts.last {
                 let form = MessageChangeSheet(chat: chat, change: MessageChange(post: post, deleting: false))
                 surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
@@ -103,6 +107,15 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
             }
             if page == "rooms" { chat.demo() }
             try? await Task.sleep(for: .milliseconds(480))
+            if page == "find" {
+                guard let find = chat.find, find.matches.count == 2, let current = find.current,
+                      let list = content.find(NSTableView.self),
+                      (list.delegate as? MessageList.Driver)?.match == current else { exit(44) }
+                find.move(1)
+                guard find.current != current else { exit(45) }
+                find.move(-1)
+                print("PASS case-insensitive message search and jump")
+            }
             let content = surface
             content.layoutSubtreeIfNeeded()
             if page == "attachment", let table = content.find(NSTableView.self),

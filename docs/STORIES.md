@@ -126,12 +126,12 @@ Status: done
 ### S-22 Search
 UX: Press ⌘F to find messages in a conversation, navigate matches and load older pages.
 - [self] Check case-insensitive search and selection in existing history.
-Status: doing
+Status: done
 
 ### S-23 Persistent favourites
 UX: Star rooms and see that choice on the next Matrix sync.
 - [self] Verify the Matrix favourite flag after reopening the account.
-Status: todo
+Status: doing
 
 # Milestone 6
 

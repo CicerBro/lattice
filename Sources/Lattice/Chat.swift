@@ -17,6 +17,7 @@ import LatticeKit
         didSet {
             if oldValue != selected {
                 jump += 1
+                find = nil
                 change = nil
                 generation = UUID()
                 active = nil
@@ -28,7 +29,8 @@ import LatticeKit
         }
     }
     @ObservationIgnored var lastReceipt = [String: String]()
-    var posts = [Post]()
+    var find: RoomFind?
+    var posts = [Post]() { didSet { find?.revision += 1 } }
     var replies = [String: Quote]()
     var files = [String: URL]()
     var uploads = [String: Task<Void, Never>]()
