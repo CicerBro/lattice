@@ -131,8 +131,12 @@ struct Login: View {
         }
         .frame(width: 344).gridArea("form", inset: 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RadialGradient(colors: [.indigo.opacity(0.16), Ink.canvas],
-                                   center: UnitPoint(x: 0.5, y: 0.15), startRadius: 0, endRadius: 460))
+        .background {
+            if !chat.busy {
+                RadialGradient(colors: [.indigo.opacity(0.16), Ink.canvas],
+                               center: UnitPoint(x: 0.5, y: 0.15), startRadius: 0, endRadius: 460)
+            }
+        }
     }
 
     func field(_ title: String, @ViewBuilder input: () -> some View) -> some View {

@@ -5,12 +5,12 @@ config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 swift build -c "$config" --product Lattice
 bin="$(swift build -c "$config" --show-bin-path)/Lattice"
-app="$HOME/Applications/Lattice.app"
+app="${LATTICE_APP_DIR:-$HOME/Applications}/Lattice.app"
 if [[ -e "$app" && "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" != local.matrixmacos.Lattice ]]; then
     echo "Another app is installed at $app" >&2
     exit 1
 fi
-mkdir -p "$HOME/Applications"
+mkdir -p "${app:h}"
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 contents="$temp/Lattice.app/Contents"

@@ -1,3 +1,11 @@
+# Milestone 4 memory investigation
+
+Run `python3 tools/profile.py --rooms-only` for 200 switches and four seconds of rest. Omit the option for the profile cards, typing, room changes and scrolling test. The sampler launches a fresh preview, samples physical and resident memory every 25 ms and captures macOS footprint reports in a temporary directory. These tests never attach to the signed-in process.
+
+The original launch peaks were 335, 338 and 358 MiB. One 302 MiB sample included 193 MiB of unmapped graphics memory and 77 MiB of Core Animation allocations. The same process later reported 66 MiB, with about 3 MiB and 2 MiB in those categories. In a separate interaction sample, graphics accounted for 205 MiB of 298 MiB. The high values also occur without the Matrix SDK connected.
+
+Deferring the full-window login gradient while resuming a session reduced startup peaks to 284, 307 and 301 MiB in the trial. Disabling popover animation had little effect on interaction peaks, so the change to popovers was reverted. In the retained build a mixed run reached 283 MiB at launch and 421 MiB during interaction, ending at 87 MiB. The room-only run reached 259 MiB during switching and settled at 84 MiB. The categories indicate transient graphics allocations. Further work is needed to isolate specific surfaces and assess longer-term heap growth.
+
 # Milestone 3 measurements
 
 The release build used the same local setup described below. The new fixture adds several devices, cross-signing, encrypted key backup, history recovery and two verification flows. The app listens for verification requests during the benchmark. The Account screenshot was taken after the last sample.

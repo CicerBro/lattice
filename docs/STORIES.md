@@ -83,9 +83,32 @@ UX: Request or accept verification for your own Matrix account. Compare the disp
 - [snap] Show the comparison prompt with sample emoji in both themes and review the signed-in test account.
 Status: done
 
+# Milestone 4
+
+### S-15 Profile memory
+UX: Separate launch, room switching and profile popovers in the release measurements.
+- [self] Compare sampled physical footprint and allocation categories with a new offline preview.
+Status: done
+
+### S-16 Recover open history
+UX: Explain missing history keys and offer verification, recovery and retry from an affected timeline.
+- [self] Sign in on a new device, load unavailable history, restore the backup and read the open timeline.
+Status: doing
+
+### S-17 Unread counts and mentions
+UX: Identify unread rooms and mentions in the room list and Spaces.
+Status: todo
+
+### S-18 Read receipts
+UX: Mark the visible end of a conversation read and offer control over public read receipts.
+Status: todo
+
+### S-19 Notifications
+UX: Opt into macOS notifications for new messages or mentions. Open the correct room from a notification.
+Status: todo
+
 ## Proposed milestones
 
-4. Unread counts, mention badges, read receipts and macOS notifications. Profile the room-switch memory spikes with a larger account before adding background work.
 5. Message editing, deletion, search and persistent favourites.
 6. Invitations, direct chat creation, room management and nested Space navigation.
 7. Inline audio and video, media controls, OAuth sign-in and release preparation.

@@ -41,7 +41,16 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     if CommandLine.arguments.contains("--benchmark") {
         chat.demo()
         try? await Task.sleep(for: .seconds(5))
-        await benchmark(chat, content, window)
+        if CommandLine.arguments.contains("--rooms-only") {
+            for i in 0..<200 {
+                chat.select(i.isMultiple(of: 2) ? "design" : "general")
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+            try? await Task.sleep(for: .seconds(4))
+            print("After 200 switches and 4s rest MiB", footprint())
+        } else {
+            await benchmark(chat, content, window)
+        }
         exit(0)
     }
     let suite = "local.Lattice.test." + UUID().uuidString
