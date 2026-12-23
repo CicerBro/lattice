@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import LatticeKit
 
-private extension NSView {
+extension NSView {
     func find<T: NSView>(_ type: T.Type) -> T? {
         if let match = self as? T { return match }
         for child in subviews {
@@ -66,89 +66,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     store.removePersistentDomain(forName: suite)
     guard restored.theme == .light, restored.alerts == .mentions, restored.publicReceipts, !restored.showRoomAvatars, !restored.showTopics else { exit(37) }
     print("PASS dark default and saved appearance preferences")
-    for dark in [false, true] {
-        preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "nested", "details", "hub", "invites", "find", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
-            preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
-            var surface = content
-            if page == "nested" {
-                chat.chooseSpace("lab")
-                guard chat.filtered.count == 2, chat.graph.parents(of: "lab").first?.id == "studio" else { exit(46) }
-            }
-            if page == "details" { chat.chooseSpace("studio"); chat.select("general") }
-            if page == "details", let room = chat.current {
-                let form = RoomDetails(chat: chat, room: room)
-                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
-                surface.frame.size = surface.fittingSize
-                content.addSubview(surface)
-            }
-            if page == "hub" || page == "invites" {
-                let form = RoomHub(chat: chat, initial: page == "hub" ? .direct : .invites)
-                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
-                surface.frame.size = surface.fittingSize
-                content.addSubview(surface)
-            }
-            if page == "find" {
-                chat.find = RoomFind()
-                chat.find?.query = "HILLS"
-            } else { chat.find = nil }
-            if page == "edit", let post = chat.posts.last {
-                let form = MessageChangeSheet(chat: chat, change: MessageChange(post: post, deleting: false))
-                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
-                surface.frame.size = surface.fittingSize
-                content.addSubview(surface)
-            }
-            if page == "attachment" {
-                let draft = URL(filePath: dir).appending(path: "Cover notes.txt")
-                guard (try? Data("Green hills".utf8).write(to: draft)) != nil else { exit(29) }
-                chat.files["general"] = draft
-            }
-            if page == "comparison" {
-                let sample = VerificationPanel(model: chat.verification,
-                    phase: .comparing(["🐈", "🌵", "🚀", "🎸", "☂️", "🍎", "🚲"]), canRequest: false)
-                surface = NSHostingView(rootView: sample.padding(20).frame(width: 496, height: 224)
-                    .background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, dark ? .dark : .light))
-                surface.frame = NSRect(x: 0, y: 0, width: 496, height: 224)
-                window.contentView?.addSubview(surface)
-            }
-            if page == "history" {
-                chat.files["general"] = nil
-                chat.posts[chat.posts.count - 1].missingSession = "sample"
-                chat.posts[chat.posts.count - 1].text = "Message key unavailable on this device."
-            }
-            if page == "settings" {
-                chat.files["general"] = nil
-                surface = await settingsWindow(window, open: true)
-            } else if page == "account" || page == "activity" || page == "shortcuts" {
-                surface = await settingsWindow(window, open: false)
-            }
-            if page == "rooms" { chat.demo() }
-            try? await Task.sleep(for: .milliseconds(480))
-            if page == "find" {
-                guard let find = chat.find, find.matches.count == 2, let current = find.current,
-                      let list = content.find(NSTableView.self),
-                      (list.delegate as? MessageList.Driver)?.match == current else { exit(44) }
-                find.move(1)
-                guard find.current != current else { exit(45) }
-                find.move(-1)
-                print("PASS case-insensitive message search and jump")
-            }
-            let content = surface
-            content.layoutSubtreeIfNeeded()
-            if page == "attachment", let table = content.find(NSTableView.self),
-               table.bounds.height - table.visibleRect.maxY > 2 {
-                print("FAIL attachment obscures latest message")
-                exit(33)
-            }
-            capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
-            if ["edit", "comparison", "details", "hub", "invites"].contains(page) { surface.removeFromSuperview() }
-            if page == "shortcuts" {
-                surface.window?.close()
-                window.makeKeyAndOrderFront(nil)
-                if !dark { await chat.end() }
-            }
-        }
-    }
+    await snapshotPages(chat, preferences, dir: dir, window: window, content: content)
     exit(0)
 }
 
@@ -301,14 +219,14 @@ private func syncedBenchmark(_ chat: Chat, _ content: NSView, _ preferences: Pre
                                              password: password, root: root)
         chat.begin(client)
         for _ in 0..<200 {
-            if chat.rooms.count == 2 { break }
+            if chat.rooms.contains(where: { $0.id == history }) && chat.rooms.contains(where: { $0.id == privateRoom }) { break }
             try await Task.sleep(for: .milliseconds(50))
         }
         guard chat.rooms.count == 2 else { print("FAIL sync"); exit(14) }
         chat.select(history)
         try await Task.sleep(for: .seconds(5))
-        guard chat.posts.count >= 20, content.find(NSTableView.self) != nil else {
-            print("FAIL initial history", chat.posts.count)
+        guard chat.selected == history, chat.posts.count >= 20, content.find(NSTableView.self) != nil else {
+            print("FAIL initial history", chat.posts.count, "selected", chat.selected == history, "room count", chat.rooms.count, "error", chat.roomError)
             exit(15)
         }
         print("PASS synced UI loaded", chat.posts.count, "messages")
@@ -345,7 +263,7 @@ private func syncedBenchmark(_ chat: Chat, _ content: NSView, _ preferences: Pre
 }
 
 
-private func settingsWindow(_ window: NSWindow, open: Bool) async -> NSView {
+func settingsWindow(_ window: NSWindow, open: Bool) async -> NSView {
     if open {
         let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
@@ -359,7 +277,7 @@ private func settingsWindow(_ window: NSWindow, open: Bool) async -> NSView {
     return view
 }
 
-private func capture(_ content: NSView, at path: String) {
+func capture(_ content: NSView, at path: String) {
     guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { exit(4) }
     content.cacheDisplay(in: content.bounds, to: bitmap)
     guard let data = bitmap.representation(using: .png, properties: [:]),

@@ -110,7 +110,8 @@ extension Chat {
 }
 
 extension Attachment {
-    var rowHeight: CGFloat { isImage ? 176 : 56 }
+    var playerHeight: CGFloat { isVideo ? 208 : 48 }
+    var rowHeight: CGFloat { isImage ? 176 : playable ? playerHeight + 64 : 56 }
 }
 
 final class MediaButton: NSButton {
@@ -146,7 +147,8 @@ final class MediaButton: NSButton {
         layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.10).cgColor
         toolTip = "Save " + media.name
         setAccessibilityLabel("Save " + media.name)
-        imagePosition = .imageLeading
+        imageScaling = .scaleNone
+        imagePosition = .imageLeft
         image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
         title = "  " + media.name
         guard media.isImage else { return }
@@ -155,6 +157,7 @@ final class MediaButton: NSButton {
                 try await media.preview(account: account)
             }
             guard !Task.isCancelled, let bitmap, let self else { return }
+            self.imageScaling = .scaleProportionallyUpOrDown
             self.imagePosition = .imageOnly
             self.image = bitmap
             self.superview?.needsLayout = true

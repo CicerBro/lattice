@@ -155,9 +155,9 @@ Status: done
 ### S-27 Inline playback
 UX: Start audio and video inside a message, use native controls, and release playback resources on room change.
 - [self] Play local media and check an encrypted transfer.
-Status: doing
+Status: done
 
 ### S-28 Release preparation
 UX: Provide a versioned signed build with repeatable verification and packaging.
 - [self] Check the installed bundle, distribution archive, snapshots and performance.
-Status: todo
+Status: doing

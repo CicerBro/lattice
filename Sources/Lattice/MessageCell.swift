@@ -13,6 +13,7 @@ final class MessageCell: NSView {
     let body = NSTextField(wrappingLabelWithString: "")
     let excerpt = NSTextField(labelWithString: "")
     let media = MediaButton()
+    private(set) var playback: InlinePlayback?
     var mediaHeight: CGFloat = 0
     let reactions = Reactions()
     let reactButton = NSButton(image: NSImage(systemSymbolName: "face.smiling",
@@ -150,6 +151,18 @@ final class MessageCell: NSView {
         editable = message.editable
         more.isHidden = !canChange || !hovering
         mediaHeight = message.attachment?.rowHeight ?? 0
+        if let file = message.attachment, file.playable {
+            if playback == nil {
+                let controls = InlinePlayback()
+                addSubview(controls)
+                playback = controls
+            }
+            playback?.configure(file, pictures: pictures)
+        } else if let playback {
+            playback.stop()
+            playback.removeFromSuperview()
+            self.playback = nil
+        }
         reactions.set(message.reactions)
         reactions.isHidden = message.reactions.isEmpty
         reactButton.isHidden = !hovering || !canReply
@@ -197,6 +210,11 @@ final class MessageCell: NSView {
         let x: CGFloat = 70
         more.frame = NSRect(x: bounds.width - 112, y: compact ? 0 : 12, width: 28, height: 24)
         reactButton.frame = NSRect(x: bounds.width - 80, y: compact ? 0 : 12, width: 28, height: 24)
+        if let playback {
+            let height = mediaHeight - 64
+            playback.frame = NSRect(x: 72, y: bounds.height - (reactions.isHidden ? 60 : 92) - height,
+                                    width: min(400, max(80, bounds.width - 100)), height: height)
+        }
         media.layoutMedia(bottom: bounds.height - (reactions.isHidden ? 8 : 40), available: max(80, bounds.width - 100))
         reactions.frame = NSRect(x: 72, y: bounds.height - 32, width: max(80, bounds.width - 100), height: 24)
         replyButton.frame = NSRect(x: bounds.width - 48, y: compact ? 0 : 12, width: 28, height: 24)

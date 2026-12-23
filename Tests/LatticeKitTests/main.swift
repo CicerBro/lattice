@@ -177,10 +177,10 @@ func verify() async throws {
             }
         }
     }
-    for name in ["notes.txt", "sample.png"] {
+    for name in ["notes.txt", "sample.png", "sample.aiff"] {
         let url = root.appending(path: name)
         let bytes = name == "notes.txt" ? Data("Attachment test".utf8) :
-            try Data(contentsOf: URL(fileURLWithPath: "sample.png"))
+            try Data(contentsOf: URL(fileURLWithPath: name == "sample.aiff" ? "/System/Library/Sounds/Glass.aiff" : "sample.png"))
         try bytes.write(to: url)
         try await writer.upload(url, caption: "Look here", replyingTo: target)
         for await edits in reader.updates {
@@ -188,6 +188,12 @@ func verify() async throws {
             guard let post = messages.compactMap({ $0 }).first(where: { $0.attachment?.name == name }),
                   let media = post.attachment else { continue }
             require(post.text.contains("Look here") && post.quote?.eventID == target, "attachment caption and reply")
+            if name == "sample.aiff" {
+                let source = try await media.playback(account: b)
+                try withExtendedLifetime(source) {
+                    require(try Data(contentsOf: source.url) == bytes, "decrypted playback file")
+                }
+            }
             let copy = root.appending(path: "copy-" + name)
             try await media.save(to: copy, account: b)
             require(try Data(contentsOf: copy) == bytes, "encrypted byte-for-byte transfer of " + name)
