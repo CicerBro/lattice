@@ -28,6 +28,16 @@ package extension Account {
         try await client.joinRoomByIdOrAlias(roomIdOrAlias: address, serverNames: []).id()
     }
 
+    func invite(_ user: String, to id: String) async throws {
+        try await room(id).inviteUserById(userId: user)
+    }
+
+    func updateRoom(_ id: String, name: String?, topic: String?) async throws {
+        let target = try room(id)
+        if let name { try await target.setName(name: name) }
+        if let topic { try await target.setTopic(topic: topic) }
+    }
+
     func leave(_ id: String) async throws { try await room(id).leave() }
 
     func respond(_ id: String, accept: Bool) async throws {

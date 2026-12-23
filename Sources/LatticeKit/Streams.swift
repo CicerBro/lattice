@@ -59,6 +59,11 @@ private func project(_ room: Room) async -> Channel {
     channel.invited = info.membership == .invited
     channel.inviter = info.inviter?.userId
     channel.isSpace = info.isSpace
+    if let permissions = info.powerLevels {
+        channel.canRename = permissions.canOwnUserSendState(stateEvent: .roomName)
+        channel.canSetTopic = permissions.canOwnUserSendState(stateEvent: .roomTopic)
+        channel.canInvite = permissions.canOwnUserInvite()
+    }
     channel.favourite = info.isFavourite
     channel.unread = info.numUnreadMessages
     channel.mentions = info.numUnreadMentions

@@ -70,6 +70,8 @@ func verify() async throws {
     var directory = await waitForRoom(first, id: history)
     var inbox = await waitForRoom(second, id: room)
     print("PASS Keychain session restore and room sync")
+    require(directory.contains { $0.id == history && $0.canInvite && $0.canRename && $0.canSetTopic },
+            "creator can manage room metadata")
     try await first.subscribe(history)
     let archive = try await a.open(history)
     var posts = [Post?]()

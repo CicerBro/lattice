@@ -143,12 +143,12 @@ Status: done
 ### S-25 Room management
 UX: Use room details to rename a room, change its topic, invite someone or confirm leaving.
 - [self] Check metadata and membership changes on the server.
-Status: doing
+Status: done
 
 ### S-26 Nested Spaces
 UX: Navigate children from a parent Space, return to its parent and see only relevant rooms.
 - [self] Check the parent and child filters on a nested hierarchy.
-Status: todo
+Status: doing
 
 # Milestone 7
 

@@ -7,6 +7,9 @@ package struct Channel: Identifiable, Equatable, Sendable {
     package var invited = false
     package var isSpace = false
     package var inviter: String?
+    package var canRename = false
+    package var canSetTopic = false
+    package var canInvite = false
     package var favourite = false
     package var markedUnread = false
     package var hasUnread: Bool { markedUnread || unread > 0 || mentions > 0 }

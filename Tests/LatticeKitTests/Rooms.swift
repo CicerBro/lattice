@@ -13,7 +13,10 @@ private func changed(_ sync: DirectorySync, entries: inout [Channel], id: String
 
 func checkRooms(_ sync: DirectorySync, entries: inout [Channel], recipient: Account, creator: Account) async throws {
     let user = recipient.credentials.user
-    let privateID = try await creator.makeRoom(name: "Book club", invite: user)
+    let privateID = try await creator.makeRoom(name: "Book club")
+    try await creator.updateRoom(privateID, name: "Books", topic: "Reading list")
+    try await creator.invite(user, to: privateID)
+    print("PASS rename, topic and invite")
     _ = try await changed(sync, entries: &entries, id: privateID, invited: true)
     try await recipient.respond(privateID, accept: false)
     print("PASS private room creation and decline")

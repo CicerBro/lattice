@@ -200,16 +200,7 @@ struct Workspace: View {
                 }.help(chat.pinned.contains(room.id) ? "Remove from favourites" : "Add to favourites")
                 Button { info.toggle() } label: { Image(systemName: "info.circle") }
                     .help("Room details")
-                    .popover(isPresented: $info) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(room.title).bold()
-                            Text(room.id).textSelection(.enabled).font(.caption)
-                            Text(room.topic)
-                            Text(chat.preview ? "Local preview" : chat.active == nil ? "Connecting" :
-                                 chat.active?.encrypted == true ? "End-to-end encrypted" : "Unencrypted")
-                                .foregroundStyle(.secondary)
-                        }.padding(20).frame(width: 300)
-                    }
+                    .sheet(isPresented: $info) { RoomDetails(chat: chat, room: room).id(room.id) }
             }.font(.system(size: 16)).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
             Divider()
             if chat.posts.contains(where: \.needsKeys) {
