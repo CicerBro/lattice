@@ -55,3 +55,11 @@ UX: Use the plus button, review the file and press Return. Save downloads throug
 - [self] Return sends an attachment and the timeline button chooses the same download.
 - [self] Images and files round-trip in encrypted chat.
 Status: done
+
+## Milestone 2 follow-up
+
+### S-11 Navigation and names
+UX: Use a lighter rounded face in the chat. Show the pointing hand on rooms, Spaces and names. Click a sender or a quoted sender to inspect and copy their Matrix ID.
+- [self] Open both profile cards in a populated timeline.
+- [snap] Review active and inactive room weights in both appearances.
+Status: done

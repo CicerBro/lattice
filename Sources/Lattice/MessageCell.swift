@@ -3,12 +3,12 @@ import LatticeKit
 
 final class MessageCell: NSView {
     override var isFlipped: Bool { true }
-    static let font = NSFont.systemFont(ofSize: 16)
     let avatar = NSView()
     let portrait = PictureView()
     let quotedPortrait = PictureView()
     let initials = NSTextField(labelWithString: "")
-    let author = NSTextField(labelWithString: "")
+    let author = SenderButton()
+    let quotedAuthor = SenderButton()
     let time = NSTextField(labelWithString: "")
     let body = NSTextField(wrappingLabelWithString: "")
     let excerpt = NSTextField(labelWithString: "")
@@ -80,7 +80,7 @@ final class MessageCell: NSView {
 
     init() {
         super.init(frame: .zero)
-        [avatar, author, time, body, excerpt, replyButton].forEach { addSubview($0) }
+        [avatar, author, time, body, excerpt, quotedAuthor, replyButton].forEach { addSubview($0) }
         excerpt.lineBreakMode = .byTruncatingTail
         addSubview(media)
         addSubview(reactions)
@@ -103,18 +103,17 @@ final class MessageCell: NSView {
         addSubview(quotedPortrait)
         initials.alignment = .center
         initials.font = .systemFont(ofSize: 17, weight: .bold)
-        author.font = .systemFont(ofSize: 16, weight: .semibold)
-        author.lineBreakMode = .byTruncatingTail
-        time.font = .systemFont(ofSize: 12, weight: .medium)
+        excerpt.font = ChatType.font(14)
+        time.font = ChatType.font(12)
         time.textColor = .secondaryLabelColor
-        body.font = Self.font
+        body.font = ChatType.body
         body.isSelectable = true
         body.maximumNumberOfLines = 0
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func configure(_ message: Post, _ grouped: Bool, _ user: String) {
+    func configure(_ message: Post, _ grouped: Bool, _ user: String, pictures: Pictures) {
         needsDisplay = true
         marker = message.readMarker
         highlighted = message.sender != user && (message.quote?.sender == user || message.mentions.contains(user))
@@ -126,16 +125,13 @@ final class MessageCell: NSView {
         replyButton.isHidden = !hovering || !canReply
         body.isHidden = marker
         excerpt.isHidden = message.quote == nil
+        quotedAuthor.isHidden = excerpt.isHidden
         if let quote = message.quote {
             quotedName = quote.name
             quotedTint = senderTint(quote.sender)
-            let name = quote.name.hasPrefix("@") || quote.sender.isEmpty ? quote.name : "@" + quote.name
-            let line = NSMutableAttributedString(string: name + "  ", attributes: [
-                .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
-                .foregroundColor: quotedTint])
-            line.append(NSAttributedString(string: quote.excerpt, attributes: [
-                .font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor]))
-            excerpt.attributedStringValue = line
+            quotedAuthor.configure(name: quote.name, sender: quote.sender, avatar: quote.avatar,
+                                   pictures: pictures, tint: quotedTint, quoted: true)
+            excerpt.stringValue = quote.excerpt
         }
         let grouped = grouped || marker
         compact = grouped
@@ -148,9 +144,8 @@ final class MessageCell: NSView {
             avatar.layer?.backgroundColor = tint.withAlphaComponent(0.19).cgColor
             initials.textColor = tint
             initials.stringValue = message.name.filter { $0 != "@" }.prefix(1).uppercased()
-            author.stringValue = message.name
-            author.toolTip = message.sender
-            author.textColor = tint
+            author.configure(name: message.name, sender: message.sender, avatar: message.avatar,
+                             pictures: pictures, tint: tint)
             time.stringValue = message.date.formatted(date: Calendar.current.isDateInToday(message.date) ? .omitted : .abbreviated,
                                                        time: .shortened) + (message.status.map { "  ·  " + $0 } ?? "")
         }
@@ -171,13 +166,15 @@ final class MessageCell: NSView {
         media.layoutMedia(bottom: bounds.height - (reactions.isHidden ? 8 : 40), available: max(80, bounds.width - 100))
         reactions.frame = NSRect(x: 72, y: bounds.height - 32, width: max(80, bounds.width - 100), height: 24)
         replyButton.frame = NSRect(x: bounds.width - 48, y: compact ? 0 : 12, width: 28, height: 24)
-        excerpt.frame = NSRect(x: x + 20, y: 15, width: max(80, bounds.width - 148), height: 20)
+        let quoteWidth = min(bounds.width * 0.35, ceil(quotedAuthor.attributedTitle.size().width) + 2)
+        quotedAuthor.frame = NSRect(x: 92, y: 15, width: quoteWidth, height: 20)
+        excerpt.frame = NSRect(x: 96 + quoteWidth, y: 15, width: max(80, bounds.width - quoteWidth - 180), height: 20)
         avatar.frame = NSRect(x: 16, y: 17 + offset, width: 40, height: 40)
         portrait.frame = avatar.bounds
         quotedPortrait.frame = NSRect(x: 72, y: 17, width: 16, height: 16)
         initials.frame = NSRect(x: 0, y: 9, width: 40, height: 24)
-        let width = min(max(60, bounds.width - 320), ceil(author.attributedStringValue.size().width) + 6)
-        author.frame = NSRect(x: x, y: 16 + offset, width: width, height: 24)
+        let width = min(max(60, bounds.width - 320), ceil(author.attributedTitle.size().width) + 2)
+        author.frame = NSRect(x: x + 2, y: 15 + offset, width: width, height: 24)
         time.frame = NSRect(x: x + width + 8, y: 20 + offset, width: max(0, bounds.width - x - width - 18), height: 20)
         let top: CGFloat = compact ? 0 : 39 + offset
         body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92), height: max(20, bounds.height - top - mediaHeight - (reactions.isHidden ? 0 : 32)))

@@ -61,13 +61,13 @@ struct Workspace: View {
                             Text(room.title).lineLimit(1)
                             Spacer(minLength: 0)
                         }
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 14, weight: .medium, design: .rounded))
                         .padding(.horizontal, 12).frame(maxWidth: 208).frame(height: 32)
                         .foregroundStyle(chat.selected == id ? Color.primary : Ink.secondary)
                         .background(chat.selected == id ? Ink.box : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 8))
                         .contentShape(Rectangle())
-                    }
+                    }.pointerStyle(.link)
                 }
             }
             Spacer(minLength: 4)
@@ -94,7 +94,7 @@ struct Workspace: View {
                 VStack(spacing: 0) {
                     HStack {
                         Text(chat.space?.title ?? (chat.preview ? "All rooms" : String(chat.user.split(separator: ":", maxSplits: 1).last ?? "Matrix")))
-                            .font(.system(size: 16, weight: .bold)).lineLimit(1)
+                            .font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1)
                         Spacer()
                         Text("\(chat.filtered.count)").foregroundStyle(Ink.secondary).monospacedDigit()
                     }.padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
@@ -111,7 +111,7 @@ struct Workspace: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 2) {
                             Text(chat.pinnedOnly ? "Starred rooms" : "Text channels")
-                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.secondary)
+                                .font(.system(size: 14, weight: .regular, design: .rounded)).foregroundStyle(Ink.inactiveRoom)
                                 .padding(.vertical, 8).padding(.leading, 8)
                             ForEach(chat.filtered) { room in
                                 RoomButton(pictures: chat.pictures, room: room, selected: room.id == chat.selected,
@@ -159,8 +159,8 @@ struct Workspace: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "number").foregroundStyle(Ink.secondary)
-                Text(room.title).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
-                if !room.topic.isEmpty { Text("·  " + room.topic).lineLimit(1).foregroundStyle(Ink.secondary) }
+                Text(room.title).font(.system(size: 16, weight: .medium, design: .rounded)).lineLimit(1).layoutPriority(1)
+                if !room.topic.isEmpty { Text("·  " + room.topic).font(.system(size: 14, design: .rounded)).lineLimit(1).foregroundStyle(Ink.secondary) }
                 Spacer(minLength: 0)
                 if chat.active?.encrypted == true {
                     Image(systemName: "lock.fill").foregroundStyle(.green).help("End-to-end encrypted")
@@ -231,11 +231,11 @@ private struct RoomButton: View {
                 Spacer(minLength: 0)
                 if pinned { Image(systemName: "star.fill").font(.caption).foregroundStyle(Ink.accent) }
             }
-            .font(.system(size: 16, weight: .medium))
-            .foregroundStyle(selected || hover ? Color.primary : Ink.secondary)
+            .font(.system(size: 16, weight: selected ? .medium : .regular, design: .rounded))
+            .foregroundStyle(selected || hover ? Color.primary : Ink.inactiveRoom)
             .padding(.horizontal, 8).frame(height: 32)
             .background(selected ? Ink.selected : hover ? Ink.box : .clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
-        }.onHover { hover = $0 }.help(room.title)
+        }.pointerStyle(.link).onHover { hover = $0 }.help(room.title)
     }
 }

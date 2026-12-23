@@ -8,7 +8,7 @@ struct SpaceRail: View {
             LazyVStack(spacing: 8) {
                 Button { chat.chooseSpace(nil) } label: {
                     Mark().frame(width: 40, height: 40)
-                }.help("All rooms").accessibilityLabel("All rooms")
+                }.pointerStyle(.link).help("All rooms").accessibilityLabel("All rooms")
                     .indicator(chat.spaceID == nil && !chat.pinnedOnly)
                 Divider().frame(width: 32).padding(.vertical, 4)
                 ForEach(chat.spaces, id: \.id) { space in
@@ -16,6 +16,7 @@ struct SpaceRail: View {
                         Avatar(pictures: chat.pictures, url: chat.preview ? space.id : space.avatar,
                                title: space.title, size: 40, round: false)
                     }
+                    .pointerStyle(.link)
                     .indicator(chat.spaceID == space.id)
                     .help(space.title).accessibilityLabel(space.title)
                     .accessibilityAddTraits(chat.spaceID == space.id ? .isSelected : [])
@@ -31,7 +32,7 @@ struct SpaceRail: View {
                         .font(.system(size: 18)).foregroundStyle(chat.pinnedOnly ? Ink.accent : .primary)
                         .frame(width: 40, height: 40)
                         .background(Ink.box, in: RoundedRectangle(cornerRadius: 12))
-                }.help("Starred rooms").accessibilityLabel("Starred rooms")
+                }.pointerStyle(.link).help("Starred rooms").accessibilityLabel("Starred rooms")
             }.padding(.vertical, 8)
         }.scrollIndicators(.hidden).frame(width: 68)
     }

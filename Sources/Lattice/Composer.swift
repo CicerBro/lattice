@@ -19,7 +19,7 @@ struct Composer: NSViewRepresentable {
         editor.isVerticallyResizable = true
         editor.isHorizontallyResizable = false
         editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        editor.font = .systemFont(ofSize: 16)
+        editor.font = ChatType.body
         editor.textContainerInset = NSSize(width: 0, height: 16)
         editor.isRichText = false
         editor.drawsBackground = false
@@ -74,7 +74,7 @@ struct Composer: NSViewRepresentable {
             super.draw(dirtyRect)
             if string.isEmpty, let owner {
                 (owner.placeholder as NSString).draw(at: NSPoint(x: 5, y: 16), withAttributes: [
-                    .foregroundColor: NSColor.placeholderTextColor, .font: NSFont.systemFont(ofSize: 16)
+                    .foregroundColor: NSColor.placeholderTextColor, .font: ChatType.body
                 ])
             }
         }

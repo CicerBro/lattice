@@ -37,6 +37,7 @@ enum Ink {
     static let canvas = color(0x1a1a1e, 0xffffff)
     static let selected = color(0x2c2c30, 0xdcdfe9)
     static let box = color(0x222327, 0xf5f6fa)
+    static let inactiveRoom = color(0x909098, 0x5c5e70)
     static let secondary = color(0xa6a7b0, 0x555769)
     static let accent = color(0xaba7ff, 0x554ac7)
     static let edge = Color.primary.opacity(0.08)

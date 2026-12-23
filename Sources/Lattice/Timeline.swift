@@ -152,7 +152,7 @@ struct MessageList: NSViewRepresentable {
             let rect = (posts[row-1].text as NSString).boundingRect(
                 with: NSSize(width: width, height: .greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading],
-                attributes: [.font: MessageCell.font])
+                attributes: [.font: ChatType.body])
             return max(20, ceil(rect.height)) + (grouped(row-1) ? 5 : posts[row-1].quote == nil ? 50 : 74)
                 + (posts[row-1].attachment?.rowHeight ?? 0)
                 + (posts[row-1].reactions.isEmpty ? 0 : 32)
@@ -165,7 +165,7 @@ struct MessageList: NSViewRepresentable {
             let cell = table.makeView(withIdentifier: identifier, owner: nil) as? MessageCell ?? MessageCell()
             cell.identifier = identifier
             let post = posts[row-1]
-            cell.configure(post, grouped(row-1), user)
+            cell.configure(post, grouped(row-1), user, pictures: pictures)
             cell.portrait.load(cell.avatar.isHidden ? nil : post.avatar, from: pictures, radius: 20)
             cell.quotedPortrait.load(post.quote?.avatar, from: pictures, radius: 8)
             cell.media.download = download

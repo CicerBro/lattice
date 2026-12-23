@@ -92,6 +92,17 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
 
 private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) async {
     let start = footprint()
+    guard let list = content.find(NSTableView.self),
+          let index = chat.posts.firstIndex(where: { $0.reactions.count > 0 }),
+          let message = list.view(atColumn: 0, row: index + 1, makeIfNecessary: true) as? MessageCell
+    else { print("FAIL profile row"); exit(34) }
+    for sender in [message.author, message.quotedAuthor] {
+        sender.performClick(nil)
+        try? await Task.sleep(for: .milliseconds(300))
+        guard sender.popover?.isShown == true else { print("FAIL profile"); exit(35) }
+        sender.popover?.close()
+    }
+    print("PASS open sender and quoted sender profiles")
     guard let editor = content.find(Composer.Input.self) else { exit(10) }
     window.makeFirstResponder(editor)
     editor.insertText("First line", replacementRange: NSRange(location: 0, length: 0))
