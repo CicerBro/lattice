@@ -58,7 +58,7 @@ package struct Attachment: Equatable, Sendable {
         guard isImage else { return nil }
         let data: Data
         switch source {
-        case .local(let url): data = try Data(contentsOf: url, options: .mappedIfSafe)
+        case .local: return try await displayImage(account: account, limit: 640)
         case .matrix(let json, let thumbnail):
             guard let client = account?.client else { return nil }
             let media = try MediaSource.fromJson(json: thumbnail ?? json)
@@ -75,22 +75,24 @@ package struct Attachment: Equatable, Sendable {
         return Decode.thumbnail(data, limit: 640)
     }
 
+    // Load the original only on request, decoding directly from its file to a bounded bitmap.
+    package func displayImage(account: Account?, limit: Int = 2560) async throws -> CGImage {
+        guard isImage else { throw CocoaError(.fileReadUnsupportedScheme) }
+        let file = try await mediaFile(account: account)
+        return try withExtendedLifetime(file) {
+            guard let source = CGImageSourceCreateWithURL(file.url as CFURL, nil),
+                  let bitmap = Decode.thumbnail(source, limit: limit) else { throw CocoaError(.fileReadCorruptFile) }
+            return bitmap
+        }
+    }
+
     package func save(to destination: URL, account: Account?) async throws {
         let files = FileManager.default
         let staging = destination.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).part")
         defer { try? files.removeItem(at: staging) }
-        switch source {
-        case .local(let url):
-            guard url.standardizedFileURL != destination.standardizedFileURL else { return }
-            try files.copyItem(at: url, to: staging)
-        case .matrix(let json, _):
-            guard let client = account?.client else { throw Problem.noRoom }
-            let file = try await client.getMediaFile(mediaSource: MediaSource.fromJson(json: json),
-                filename: nil, mimeType: mime, useCache: false, tempDir: nil, progressWatcher: nil)
-            try withExtendedLifetime(file) {
-                try files.copyItem(atPath: file.path(), toPath: staging.path)
-            }
-        }
+        let file = try await mediaFile(account: account)
+        guard file.url.standardizedFileURL != destination.standardizedFileURL else { return }
+        try withExtendedLifetime(file) { try files.copyItem(at: file.url, to: staging) }
         if files.fileExists(atPath: destination.path) {
             _ = try files.replaceItemAt(destination, withItemAt: staging)
         } else {
@@ -100,14 +102,15 @@ package struct Attachment: Equatable, Sendable {
 }
 
 package extension Conversation {
-    func upload(_ url: URL, caption: String?, replyingTo: String?) async throws {
+    func upload(_ url: URL, caption: String?, replyingTo: String?, mentioning users: [String] = []) async throws {
         let properties = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         guard properties.isRegularFile == true else { throw CocoaError(.fileReadUnsupportedScheme) }
         let type = UTType(filenameExtension: url.pathExtension)
         let mime = type?.preferredMIMEType ?? "application/octet-stream"
         let size = properties.fileSize.map(UInt64.init)
+        let mentions = users.isEmpty ? nil : Mentions(userIds: users, room: false)
         let params = UploadParameters(source: .file(filename: url.path), caption: caption,
-                                      formattedCaption: nil, mentions: nil, inReplyTo: replyingTo)
+                                      formattedCaption: nil, mentions: mentions, inReplyTo: replyingTo)
         let kind: AttachmentKind
         if type?.conforms(to: .image) == true,
            let source = CGImageSourceCreateWithURL(url as CFURL, nil),

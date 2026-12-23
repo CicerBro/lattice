@@ -9,6 +9,10 @@ func require(_ condition: Bool, _ info: String) {
     print("PASS " + info)
 }
 
+try checkFolders()
+try checkMentions()
+checkFormatting()
+
 let cycle = SpaceGraph([Community("a", "One", ["b"]), Community("b", "Two", ["a", "r"])])
 require(cycle.roots.count == 1 && cycle.rooms(in: "a") == ["r"], "Space cycles terminate")
 
@@ -53,6 +57,7 @@ func waitForRoom(_ sync: DirectorySync, id: String) async -> [Channel] {
 
 func loginAndClose(server: String, password: String, root: URL) async throws -> Data {
     let a = try await Account.login(server, username: "anna", password: password, root: root)
+    try await prepareRestoredDraft(a, room: ProcessInfo.processInfo.environment["TEST_ROOM"]!)
     return try JSONEncoder().encode(a.credentials)
 }
 
@@ -82,6 +87,7 @@ func verify() async throws {
     require(directory.contains { $0.id == history && $0.canInvite && $0.canRename && $0.canSetTopic },
             "creator can manage room metadata")
     try await first.subscribe(history)
+    try await checkDiscovery(a)
     let archive = try await a.open(history)
     var posts = [Post?]()
     for await edits in archive.updates {
@@ -95,6 +101,8 @@ func verify() async throws {
         if posts.count > before { break }
     }
     require(posts.count > before, "history pagination")
+    try await checkRoomAlerts(a, room: history)
+    try await queueChecks(a, room: history)
     try await first.subscribe(room)
     try await second.subscribe(room)
     let writer = try await a.open(room)
@@ -134,6 +142,8 @@ func verify() async throws {
         return await tasks.next() ?? false
     }
     require(notified, "Matrix notification for encrypted mention")
+    try await checkMembers(a, b, room: room)
+    try await draftChecks(a, room: room, target: target)
     try await reader.read(through: target, share: false)
     for await change in second.updates {
         guard case let .list(diff) = change else { continue }
@@ -142,12 +152,14 @@ func verify() async throws {
     }
     require(inbox.contains { $0.id == room && !$0.hasUnread }, "private receipt clears unread and mentions")
     let reply = UUID().uuidString
-    try await reader.send(reply, replyingTo: target)
+    try await reader.send("**\(reply)**", replyingTo: target)
     var echoed = [Post?]()
     for await edits in writer.updates {
         echoed.apply(edits)
         if let answer = echoed.compactMap({ $0 }).first(where: { $0.text.contains(reply) }) {
             require(answer.quote?.eventID == target, "encrypted reply references the original event")
+            require(answer.formatting?.runs.contains { $0.style.contains(.stronglyEmphasized) && $0.text.contains(reply) } == true,
+                    "encrypted Markdown rendered from Matrix HTML")
             break
         }
     }
@@ -199,6 +211,7 @@ func verify() async throws {
             require(try Data(contentsOf: copy) == bytes, "encrypted byte-for-byte transfer of " + name)
             if name == "sample.png" {
                 require(try await media.preview(account: b) != nil, "decrypted image preview")
+                require(try await media.displayImage(account: b).width > 0, "decrypted image viewer")
             }
             break
         }
@@ -210,6 +223,7 @@ func verify() async throws {
         if echoed.contains(where: { $0?.receiptID == last && $0?.readers == 1 }) { break }
     }
     require(echoed.contains { $0?.receiptID == last && $0?.readers == 1 }, "remote public read receipt")
+    try await checkThreads(a, b, room: room, rootID: target)
     let security = await b.security()
     require(security.canSetUp, "new account can set up recovery")
     let recoveryKey = try await b.setUpRecovery()
@@ -265,8 +279,9 @@ func verify() async throws {
     await waitForRoom(candidateSync, id: room)
     try await verifyDevices(b, new: candidate)
     await candidateSync.stop()
-    try await candidate.logout()
+    try await checkProfile(b, other: candidate, password: password)
     try await checkRooms(first, entries: &directory, recipient: a, creator: b)
+    try await checkVoiceRooms(b, member: a, sync: second, entries: &inbox)
     await first.stop()
     await second.stop()
     try await a.logout()

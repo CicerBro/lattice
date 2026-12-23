@@ -4,11 +4,24 @@ import LatticeKit
 @Observable final class Chat {
     var account: Account?
     var verification = Verification()
+    let voice = VoiceSession()
     var pictures = Pictures()
     var change: MessageChange?
     var profile: String?
+    var displayName: String?
     var directory: DirectorySync?
-    var active: Conversation?
+    var active: Conversation? {
+        didSet { if active == nil { members.typing(false) } }
+    }
+    var members = RoomMembers()
+    var sidebarSession = UUID()
+    var folders = SidebarFolders() {
+        didSet {
+            guard let account, folders != oldValue else { return }
+            do { try folders.save(to: account.sidebarFile) }
+            catch { notice = "Couldn't save sidebar folders." }
+        }
+    }
     var graph = SpaceGraph([])
     var spaces = [Community]() { didSet { graph = SpaceGraph(spaces) } }
     var spaceID: String?
@@ -17,30 +30,27 @@ import LatticeKit
     var invitations = [Channel]()
     var hub: RoomTask?
     @ObservationIgnored var pendingRoom: String?
+    private(set) var threadRoot: String?
     var selected: String? {
         didSet {
             if oldValue != selected {
-                watching?.cancel()
-                watching = nil
-                jump += 1
-                find = nil
-                change = nil
-                generation = UUID()
-                active = nil
-                posts = []
-                roomError = false
-                loading = false
-                historyEnd = false
+                members.stop()
+                members = RoomMembers(account: account, room: selected, preview: preview)
+                resetTimeline()
             }
         }
     }
     @ObservationIgnored var lastReceipt = [String: String]()
     var find: RoomFind?
     var posts = [Post]() { didSet { find?.revision += 1 } }
-    var replies = [String: Quote]()
+    var replies = [String: Quote]() { didSet { trackDrafts(oldValue, replies) } }
     var files = [String: URL]()
+    let clipboard = ClipboardFiles()
+    var viewedImage: ViewedImage?
     var uploads = [String: Task<Void, Never>]()
-    var drafts = [String: String]()
+    var drafts = [String: String]() { didSet { trackDrafts(oldValue, drafts) } }
+    @ObservationIgnored var draftStorage = DraftStorage()
+    @ObservationIgnored var pendingSendActions = Set<String>()
     var preview = false
     var busy = true
     var notice: String?
@@ -53,9 +63,12 @@ import LatticeKit
     var pinnedOnly = false
     var pinned = Set<String>()
     var jump = 0
+    var switchingRooms = false
+    var showingMembers = false
     var recoveryOpen = false
     var hasSavedSession = false
-    var syncingFailed = false
+    @ObservationIgnored let connectivity = Connectivity()
+    @ObservationIgnored var previewAlerts = [String: RoomAlerts]()
     var current: Channel? { rooms.first { $0.id == selected } }
     var user: String { account?.credentials.user ?? "@robin:studio.local" }
     var joined: Bool { preview || account != nil }
@@ -111,14 +124,22 @@ import LatticeKit
     }
 
     func begin(_ client: Account) {
+        do { folders = try SidebarFolders.load(from: client.sidebarFile) }
+        catch { notice = "Couldn’t load sidebar folders." }
         account = client
         pictures = Pictures(client)
         Task {
-            let url = await client.avatarURL()
-            if account === client { profile = url }
+            if let value = try? await client.ownProfile(), account === client {
+                profile = value.avatar
+                displayName = value.name
+            }
         }
+        connectivity.observe(self)
+        startSync(client)
+    }
+
+    func startSync(_ client: Account) {
         connection = "Connecting"
-        syncingFailed = false
         syncing?.cancel()
         syncing = Task {
             do {
@@ -131,11 +152,14 @@ import LatticeKit
                 for await update in service.updates {
                     guard !Task.isCancelled else { break }
                     switch update {
-                    case .status(let status): connection = status
+                    case .status(let status):
+                        connection = status
+                        connectivity.update(status)
                     case .spaces(let edits):
                         spaces.apply(edits)
                         if space == nil { spaceID = nil }
                         ensureSelection()
+                        if let pendingRoom { openWhenJoined(pendingRoom) }
                     case .list(let edits):
                         entries.apply(edits)
                         invitations = entries.filter(\.invited)
@@ -150,9 +174,8 @@ import LatticeKit
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                syncingFailed = true
                 connection = "Sync stopped"
-                notice = "Check your network and the server’s Sliding Sync support."
+                connectivity.update(connection)
             }
         }
     }
@@ -160,14 +183,19 @@ import LatticeKit
     func end() async {
         busy = true
         defer { busy = false }
+        await voice.leave()
         if let account {
+            await connectivity.cancel()
+            await flushDrafts()
             await directory?.stop()
             do {
                 try await account.logout()
                 LocalAlerts.shared.clear()
             } catch {
                 notice = "Couldn’t sign out on the server. Reconnect and try again."
-                await directory?.start()
+                connectivity.observe(self)
+                if let directory { await directory.start() }
+                else { startSync(account) }
                 return
             }
             do {
@@ -179,11 +207,18 @@ import LatticeKit
         syncing?.cancel()
         generation = UUID()
         account = nil
+        sidebarSession = UUID()
+        folders = SidebarFolders()
+        draftStorage = DraftStorage()
+        pendingSendActions.removeAll()
         verification = Verification()
         pictures = Pictures()
         profile = nil
+        displayName = nil
         directory = nil
         active = nil
+        switchingRooms = false
+        showingMembers = false
         preview = false
         spaces = []
         spaceID = nil
@@ -194,8 +229,11 @@ import LatticeKit
         posts = []
         selected = nil
         history = [:]
+        previewAlerts = [:]
         lastReceipt = [:]
         uploads.values.forEach { $0.cancel() }
+        viewedImage = nil
+        clipboard.clear()
         files = [:]
         uploads = [:]
         drafts = [:]
@@ -222,14 +260,60 @@ import LatticeKit
     func select(_ id: String) {
         if space?.members.contains(id) == false { spaceID = nil }
         if pinnedOnly && !pinned.contains(id) { pinnedOnly = false }
+        if !pinnedOnly && filter.isEmpty && !folders.folders.isEmpty,
+           let room = rooms.first(where: { $0.id == id }) {
+            let section = room.isVoice ? "voice" : room.isDirect ? "direct" : "channels"
+            let scope = section + "/" + (spaceID ?? "")
+            if let folder = folders.folders.first(where: { !$0.expanded && $0.scope == scope && $0.items.contains(id) }) {
+                folders.toggle(folder.id)
+            }
+        }
+        if selected == id, threadRoot != nil { resetTimeline() }
         selected = id
         notice = nil
         if preview { posts = history[id] ?? [] }
         else if watching == nil { openSelectedRoom() }
     }
 
+    // Drop the previous timeline synchronously, including on a same-room thread change.
+    // This closes the send window before the new async subscription starts.
+    private func resetTimeline(thread: String? = nil) {
+        watching?.cancel()
+        watching = nil
+        generation = UUID()
+        jump += 1
+        find = nil
+        change = nil
+        active = nil
+        posts = []
+        roomError = false
+        loading = false
+        historyEnd = false
+        threadRoot = thread
+    }
+
+    func openThread(_ post: Post) {
+        guard let event = post.eventID,
+              posts.contains(where: { $0.eventID == event }), threadRoot == nil else { return }
+        openThread(root: post.threadRoot ?? event)
+    }
+
+    func openThread(root: String) {
+        guard let id = selected, threadRoot != root else { return }
+        let sample = preview ? history[id]?.first(where: { $0.eventID == root }) : nil
+        if preview && sample == nil { return }
+        resetTimeline(thread: root)
+        if let sample {
+            posts = [sample] + (history[draftKey(id)] ?? [])
+            historyEnd = true
+        } else {
+            openSelectedRoom()
+        }
+    }
+
     func openSelectedRoom() {
         guard let id = selected, let account, let directory else { return }
+        restoreDraft(for: id)
         watching?.cancel()
         watching = Task { [weak self] in
             guard !Task.isCancelled else { return }
@@ -248,9 +332,11 @@ import LatticeKit
         roomError = false
         do {
             try await directory.subscribe(id)
-            let timeline = try await account.open(id)
+            guard !Task.isCancelled, generation == ticket else { return }
+            let timeline = try await account.open(id, threadRoot: threadRoot)
             guard !Task.isCancelled, generation == ticket else { return }
             active = timeline
+            historyEnd = timeline.initiallyAtStart
             var slots = [Post?]()
             var initial = true
             for await batch in timeline.updates {
@@ -269,9 +355,10 @@ import LatticeKit
                     }
                 }
                 posts = rows
+                refreshDraftReply(for: id)
                 if initial {
                     initial = false
-                    if posts.count < 20 {
+                    if threadRoot == nil && posts.count < 20 {
                         Task { [weak self] in
                             guard let self, self.generation == ticket else { return }
                             await self.older()
@@ -285,25 +372,32 @@ import LatticeKit
         }
     }
 
-    func older() async {
-        guard !loading, !historyEnd, let id = selected else { return }
+    @discardableResult
+    func older() async -> Bool {
+        guard !loading, !historyEnd, let id = selected, !Task.isCancelled else { return false }
         if preview {
             let anchor = posts.first?.date ?? Date()
             posts.insert(contentsOf: Sample.earlier(anchor), at: 0)
             history[id] = posts
-            return
+            return true
         }
-        guard let active else { return }
+        guard let active else { return false }
         loading = true
         defer { if active === self.active { loading = false } }
         do {
             let end = try await active.older()
-            if active === self.active { historyEnd = end }
-        } catch { if active === self.active { notice = "Couldn’t load older messages. Try again." } }
+            guard active === self.active else { return false }
+            historyEnd = end
+            return true
+        } catch {
+            if active === self.active && !Task.isCancelled { notice = "Couldn’t load older messages. Try again." }
+            return false
+        }
     }
 
     func send(_ id: String) {
-        guard selected == id, uploads[id] == nil else { return }
+        guard let selected, draftKey(selected) == id, uploads[id] == nil else { return }
+        members.typing(false)
         if let file = files[id] {
             sendFile(file, room: id)
             return
@@ -318,11 +412,11 @@ import LatticeKit
             var post = Post(UUID().uuidString, user, "Robin", text, Date(), eventID: UUID().uuidString, quote: quote)
             post.editable = true
             post.avatar = user
-            posts.append(post)
-            history[id] = posts
+            post.mentions = Mention.ids(in: text)
+            appendPreview(post, key: id)
         } else if let active, let account {
             Task {
-                do { try await active.send(text, replyingTo: quote?.eventID) }
+                do { try await active.send(text, replyingTo: quote?.eventID, mentioning: Mention.ids(in: text)) }
                 catch {
                     guard account === self.account else { return }
                     notice = "Couldn’t queue the message. Your draft was restored."
@@ -353,7 +447,7 @@ import LatticeKit
             }
         }
         spaces = [
-            Community("studio", "Studio", ["general", "announcements", "design", "development", "feedback", "photography", "lab"]),
+            Community("studio", "Studio", ["general", "announcements", "design", "development", "feedback", "photography", "lab", "studio-lounge"]),
             Community("lab", "Lab", ["development", "feedback"]),
             Community("music", "Listening Club", ["music", "weekend"]),
             Community("photo", "Photo Walks", ["photography", "weekend"])
@@ -361,6 +455,7 @@ import LatticeKit
         spaceID = "studio"
         pinned = ["general", "design"]
         for room in rooms { history[room.id] = Sample.messages(room) }
+        seedPreviewThread()
         select("general")
     }
 }

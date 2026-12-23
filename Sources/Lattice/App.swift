@@ -4,6 +4,7 @@ import LatticeKit
 
 @main
 struct LatticeApp: App {
+    @NSApplicationDelegateAdaptor(LatticeLifecycle.self) private var lifecycle
     @ViewState private var preferences = Preferences()
     @ViewState private var chat = Chat()
     init() {
@@ -18,16 +19,27 @@ struct LatticeApp: App {
                 .frame(minWidth: 840, minHeight: 600)
                 .ignoresSafeArea()
                 .task {
+                    lifecycle.chat = chat
                     NSApp.appearance = preferences.theme.appearance
                     if ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil {
                         await verify(chat, preferences)
                     } else if CommandLine.arguments.contains("--preview") {
-                        chat.demo()
+                        if !chat.joined { chat.demo() }
                     } else { await chat.restore() }
                 }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1220, height: 800)
+        .commands {
+            UpdateCommands()
+            CommandGroup(before: .textEditing) {
+                Button("Find a Room…") {
+                    guard let model = lifecycle.chat, model.joined, !model.busy else { return }
+                    model.switchingRooms = true
+                }
+                .keyboardShortcut("k", modifiers: .command)
+            }
+        }
         Settings { PreferencesView(preferences: preferences, chat: chat) }
     }
 }
@@ -94,7 +106,10 @@ struct Root: View {
             LocalAlerts.shared.openWindow = openWindow
         }
         .onChange(of: active, initial: true) { _, value in LocalAlerts.shared.viewingChat = value }
-        .onDisappear { LocalAlerts.shared.viewingChat = false }
+        .onDisappear {
+            LocalAlerts.shared.viewingChat = false
+            Task { await chat.voice.leave() }
+        }
         .overlay { if GridOverlay.enabled { GridOverlay() } }
         .sheet(isPresented: $chat.recoveryOpen) { Recovery(chat: chat) }
     }

@@ -1,11 +1,14 @@
 import Foundation
 
 package struct Channel: Identifiable, Equatable, Sendable {
-    package let id, title, topic: String
+    package let id: String
+    package var title, topic: String
     package var unread: UInt64 = 0
     package var mentions: UInt64 = 0
     package var invited = false
     package var isSpace = false
+    package var isVoice = false
+    package var isDirect = false
     package var inviter: String?
     package var canRename = false
     package var canSetTopic = false
@@ -47,12 +50,19 @@ package struct EmojiCount: Equatable, Sendable {
 
 package struct Post: Identifiable, Equatable, Sendable {
     package let id, sender, name: String
-    package var text: String
+    // Keep the source for edits. Only the local preview edits posts in place.
+    package var text: String { didSet { formatting = MessageFormatting.preview(text) } }
+    package var formatting: MessageFormatting?
     package let date: Date
     package let status: String?
+    package var pendingTransactionID: String?
+    package var failureIsRecoverable: Bool?
+    package var failedTransactionID: String? { failureIsRecoverable == nil ? nil : pendingTransactionID }
     package let eventID: String?
     package var avatar: String?
     package var quote: Quote?
+    package var threadRoot: String?
+    package var threadCount = 0
     package var attachment: Attachment?
     package var reactions = [EmojiCount]()
     package var mentions: [String] = []
@@ -63,15 +73,17 @@ package struct Post: Identifiable, Equatable, Sendable {
     package var readers = 0
     package var missingSession: String?
     package var needsKeys: Bool { missingSession != nil }
-    package var reference: Quote? { eventID.map { Quote($0, sender, name, text, avatar: avatar) } }
+    package var reference: Quote? { eventID.map { Quote($0, sender, name, formatting?.string ?? text, avatar: avatar) } }
     package init(_ id: String, _ sender: String, _ name: String, _ text: String,
-                 _ date: Date, status: String? = nil, eventID: String? = nil, quote: Quote? = nil) {
+                 _ date: Date, status: String? = nil, eventID: String? = nil, quote: Quote? = nil,
+                 previewMarkdown: Bool = true) {
         self.eventID = eventID
         self.quote = quote
         self.id = id
         self.sender = sender
         self.name = name
         self.text = text
+        self.formatting = previewMarkdown ? MessageFormatting.preview(text) : nil
         self.date = date
         self.status = status
     }

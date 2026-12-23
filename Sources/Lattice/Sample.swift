@@ -9,11 +9,25 @@ enum Sample {
         Channel("development", "development", "Builds and releases"),
         Channel("feedback", "feedback", "What did we miss?"),
         Channel("photography", "photography", "Out in the world"),
+        {
+            var room = Channel("studio-lounge", "Lounge")
+            room.isVoice = true
+            return room
+        }(),
         Channel("music", "music", "On repeat"),
-        Channel("weekend", "weekend", "Off the clock")
+        Channel("weekend", "weekend", "Off the clock"),
+        {
+            var room = Channel("mira-direct", "Mira", avatar: "mira")
+            room.isDirect = true
+            return room
+        }()
     ]
     static func messages(_ room: Channel) -> [Post] {
-        let lines = room.id == "general" ? [
+        let lines = room.isDirect ? [
+            ("Mira", "Hey Robin, did you see the new prints?"),
+            ("Robin", "Yes! The **green hills** looked great."),
+            ("Mira", "I’ll bring one for you tomorrow. See you then!")
+        ] : room.id == "general" ? [
             ("Mira", "Morning! Is anyone else in the studio today?"),
             ("Theo", "I’ll be in around ten. I have the prints from yesterday."),
             ("Theo", "The blue came out so well on the matte paper."),
@@ -60,9 +74,10 @@ enum Sample {
     static func earlier(_ anchor: Date) -> [Post] {
         (1...40).reversed().map { n in
             let name = ["Mira", "Jules", "Theo"][n % 3]
-            return Post(UUID().uuidString, name.lowercased(), name,
+            let id = UUID().uuidString
+            return Post(id, name.lowercased(), name,
                         "Studio journal · Entry \(n)\n\(rooms[n % rooms.count].topic)",
-                        anchor.addingTimeInterval(-Double(n) * 300))
+                        anchor.addingTimeInterval(-Double(n) * 300), eventID: id)
         }
     }
 }

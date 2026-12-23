@@ -2,11 +2,13 @@ import LatticeKit
 import Foundation
 
 private func changed(_ sync: DirectorySync, entries: inout [Channel], id: String,
-                     invited: Bool) async throws -> Channel {
+                     invited: Bool, direct: Bool = false) async throws -> Channel {
     for await item in sync.updates {
         guard case let .list(diff) = item else { continue }
         entries.apply(diff)
-        if let room = entries.first(where: { $0.id == id && $0.invited == invited }) { return room }
+        if let room = entries.first(where: { $0.id == id && $0.invited == invited && (!direct || $0.isDirect) }) {
+            return room
+        }
     }
     throw Problem.noRoom
 }
@@ -24,7 +26,9 @@ func checkRooms(_ sync: DirectorySync, entries: inout [Channel], recipient: Acco
     let invitation = try await changed(sync, entries: &entries, id: direct, invited: true)
     require(invitation.invited, "direct chat invitation")
     try await recipient.respond(direct, accept: true)
-    _ = try await changed(sync, entries: &entries, id: direct, invited: false)
+    // The m.direct account-data update can follow the join in a later sync.
+    let accepted = try await changed(sync, entries: &entries, id: direct, invited: false, direct: true)
+    require(accepted.isDirect, "accepted direct chat appears in Direct Messages")
     require(try await recipient.open(direct).encrypted, "direct chat encrypted after accepting")
     require(try await creator.directChat(with: user) == direct, "reuse existing direct chat")
     try await recipient.leave(direct)

@@ -1,8 +1,13 @@
 import MatrixRustSDK
 
 package extension Conversation {
-    func editMessage(_ event: String, text: String) async throws {
+    internal func messageContent(_ text: String, mentioning users: [String]) -> RoomMessageEventContentWithoutRelation {
         let content = messageEventContentFromMarkdown(md: text)
+        return users.isEmpty ? content : content.withMentions(mentions: Mentions(userIds: users, room: false))
+    }
+
+    func editMessage(_ event: String, text: String) async throws {
+        let content = messageContent(text, mentioning: Mention.ids(in: text))
         try await timeline.edit(eventOrTransactionId: .eventId(eventId: event), newContent: .roomMessage(content: content))
     }
 

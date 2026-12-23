@@ -50,7 +50,7 @@ final class SenderButton: NSButton {
     }
 }
 
-private struct SenderCard: View {
+struct SenderCard: View {
     let name, id: String
     let avatar: String?
     let pictures: Pictures

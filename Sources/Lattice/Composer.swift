@@ -1,6 +1,10 @@
 import SwiftUI
+import LatticeKit
 
 struct Composer: NSViewRepresentable {
+    let chat: Chat
+    let completion: ComposerCompletion
+    let shareTyping: Bool
     let roomID: String
     let replyID: String?
     let file: URL?
@@ -26,7 +30,9 @@ struct Composer: NSViewRepresentable {
         editor.isAutomaticQuoteSubstitutionEnabled = false
         editor.isAutomaticDashSubstitutionEnabled = false
         editor.allowsUndo = true
+        editor.registerForDraggedTypes(editor.registeredDraggedTypes + [.fileURL])
         scroll.documentView = editor
+        completion.editor = editor
         return scroll
     }
 
@@ -59,11 +65,61 @@ struct Composer: NSViewRepresentable {
 
         override func didChangeText() {
             super.didChangeText()
-            owner?.text = string
+            guard let owner else { return }
+            owner.text = string
+            owner.chat.members.typing(owner.shareTyping && !string.isEmpty)
+            owner.completion.update(hasMarkedText() ? nil : Mention.query(in: string, selection: selectedRange()))
             needsDisplay = true
         }
 
+        override func paste(_ sender: Any?) {
+            if !accept(.general) { super.paste(sender) }
+        }
+
+        // NSTextView normally disables Paste for image-only clipboard data
+        // because the editor itself accepts plain text.
+        private func canPasteAttachment(_ action: Selector?) -> Bool {
+            action == #selector(paste(_:)) && isEditable &&
+                NSPasteboard.general.availableType(from: [.fileURL] + ClipboardFiles.imageTypes) != nil
+        }
+
+        override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+            canPasteAttachment(menuItem.action) || super.validateMenuItem(menuItem)
+        }
+
+        override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+            canPasteAttachment(item.action) || super.validateUserInterfaceItem(item)
+        }
+
+        private func accept(_ pasteboard: NSPasteboard) -> Bool {
+            guard let owner else { return false }
+            return owner.chat.pasteAttachment(pasteboard, room: owner.roomID)
+        }
+
+        override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+            if sender.draggingPasteboard.availableType(from: [.fileURL]) != nil { return .copy }
+            return super.draggingEntered(sender)
+        }
+
+        override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+            if sender.draggingPasteboard.availableType(from: [.fileURL]) != nil { return .copy }
+            return super.draggingUpdated(sender)
+        }
+
+        override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+            if sender.draggingPasteboard.availableType(from: [.fileURL]) != nil {
+                return accept(sender.draggingPasteboard)
+            }
+            return super.performDragOperation(sender)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            owner?.completion.update(nil)
+            super.mouseDown(with: event)
+        }
+
         override func keyDown(with event: NSEvent) {
+            if !hasMarkedText(), owner?.completion.handle(event) == true { return }
             if [36, 76].contains(event.keyCode), !hasMarkedText() {
                 if event.modifierFlags.contains(.shift) { insertNewline(nil) }
                 else { owner?.send() }

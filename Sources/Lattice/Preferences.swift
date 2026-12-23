@@ -23,6 +23,9 @@ enum Theme: String, CaseIterable {
     var publicReceipts: Bool {
         didSet { defaults?.set(publicReceipts, forKey: "publicReceipts") }
     }
+    var shareTyping: Bool {
+        didSet { defaults?.set(shareTyping, forKey: "shareTyping") }
+    }
     var showTopics: Bool {
         didSet { defaults?.set(showTopics, forKey: "showTopics") }
     }
@@ -36,6 +39,7 @@ enum Theme: String, CaseIterable {
     init(store: UserDefaults? = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil ? .standard : nil) {
         alerts = AlertMode(rawValue: store?.string(forKey: "alerts") ?? "") ?? .off
         publicReceipts = store?.bool(forKey: "publicReceipts") ?? false
+        shareTyping = store?.bool(forKey: "shareTyping") ?? false
         showRoomAvatars = store?.object(forKey: "showRoomAvatars") as? Bool ?? true
         showTopics = store?.object(forKey: "showTopics") as? Bool ?? true
         defaults = store
@@ -45,6 +49,7 @@ enum Theme: String, CaseIterable {
 
 enum SettingsPane: String, CaseIterable {
     case account = "Account", appearance = "Appearance", activity = "Activity", shortcuts = "Shortcuts"
+    case updates = "Updates"
 
     var icon: String {
         switch self {
@@ -52,6 +57,7 @@ enum SettingsPane: String, CaseIterable {
         case .appearance: "circle.lefthalf.filled"
         case .activity: "bell.fill"
         case .shortcuts: "keyboard"
+        case .updates: "arrow.triangle.2.circlepath.circle"
         }
     }
 }
@@ -122,44 +128,45 @@ struct PreferencesView: View {
                 }.toggleStyle(.switch).tint(.accentColor)
             case .account:
                 if chat.joined {
-                    Section {
-                        HStack(spacing: 12) {
-                            Avatar(pictures: chat.pictures, url: chat.profile,
-                                   title: String(chat.user.dropFirst()), size: 48)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(chat.user).font(.headline).textSelection(.enabled)
-                                Text(chat.connection).foregroundStyle(.secondary)
+                    Group {
+                        ProfileSection(chat: chat)
+                        if let account = chat.account {
+                            AccountSecurity(chat: chat, account: account)
+                            DevicesSection(chat: chat, account: account)
+                        } else {
+                            Section("Security") {
+                                Label("Sign in to verify this device or recover encrypted history.", systemImage: "lock.shield")
+                                    .foregroundStyle(.secondary)
                             }
-                        }.padding(.vertical, 8)
-                        if let device = chat.account?.credentials.device {
-                            LabeledContent("Device ID", value: device).textSelection(.enabled)
                         }
-                    }
-                    if let account = chat.account {
-                        AccountSecurity(chat: chat, account: account).id(account.credentials.device)
-                    } else {
-                        Section("Security") {
-                            Label("Sign in to verify this device or recover encrypted history.", systemImage: "lock.shield")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    }.id(chat.account?.credentials.device)
                 } else {
                     ContentUnavailableView("No account", systemImage: "person.crop.circle",
                                            description: Text("Sign in from the main window to see account details."))
                 }
             case .activity:
                 AlertSettings(preferences: preferences)
+                Section("Typing") {
+                    Toggle("Let others see when I’m typing", isOn: $preferences.shareTyping)
+                        .toggleStyle(.switch)
+                        .onChange(of: preferences.shareTyping) { _, enabled in
+                            if !enabled { chat.members.typing(false) }
+                        }
+                }
                 Section("Read receipts") {
                     Toggle("Share read receipts", isOn: $preferences.publicReceipts)
                         .toggleStyle(.switch)
                     Text("When off, your read position syncs privately between your devices. When on, other people can see when you’ve read messages.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+            case .updates:
+                UpdateSettings()
             case .shortcuts:
                 Section("Navigation") {
                     LabeledContent("Open Settings", value: "⌘,")
                     LabeledContent("Find messages", value: "⌘F")
                     LabeledContent("Find a room", value: "⌘K")
+                    LabeledContent("Show or hide members", value: "⇧⌘M")
                 }
                 Section("Messages") {
                     LabeledContent("Send message or attachment", value: "Return")

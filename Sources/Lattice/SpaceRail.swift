@@ -11,18 +11,12 @@ struct SpaceRail: View {
                 }.pointerStyle(.link).help("All rooms").accessibilityLabel("All rooms")
                     .indicator(chat.spaceID == nil && !chat.pinnedOnly)
                 Divider().frame(width: 32).padding(.vertical, 4)
-                ForEach(chat.graph.roots, id: \.id) { space in
-                    Button { chat.chooseSpace(space.id) } label: {
-                        Avatar(pictures: chat.pictures, url: chat.preview ? space.id : space.avatar,
-                               title: space.title, size: 40, round: false)
+                ForEach(chat.folders.groups(chat.graph.roots, in: "spaces")) { group in
+                    if let folder = group.folder {
+                        spaceFolder(folder, spaces: group.items)
+                    } else {
+                        spaceButton(group.items[0], grouped: false)
                     }
-                    .pointerStyle(.link)
-                    .overlay(alignment: .bottomTrailing) {
-                        SpaceActivity(members: chat.graph.rooms(in: space.id), rooms: chat.rooms).allowsHitTesting(false)
-                    }
-                    .indicator(chat.spaceID == space.id)
-                    .help(space.title).accessibilityLabel(space.title)
-                    .accessibilityAddTraits(chat.spaceID == space.id ? .isSelected : [])
                 }
                 Divider().frame(width: 32).padding(.vertical, 4)
                 Button {
@@ -51,6 +45,67 @@ struct SpaceRail: View {
                 .keyboardShortcut("n").accessibilityLabel("Rooms and invitations")
             }.padding(.vertical, 8)
         }.scrollIndicators(.hidden).frame(width: 68)
+    }
+
+    private func avatar(_ space: Community, size: CGFloat) -> some View {
+        Avatar(pictures: chat.pictures, url: chat.preview ? space.id : space.avatar,
+               title: space.title, size: size, round: size < 40)
+    }
+
+    private func spaceButton(_ space: Community, grouped: Bool) -> some View {
+        Button { chat.chooseSpace(space.id) } label: { avatar(space, size: 40) }
+            .pointerStyle(.link)
+            .overlay(alignment: .bottomTrailing) {
+                SpaceActivity(members: chat.graph.rooms(in: space.id), rooms: chat.rooms).allowsHitTesting(false)
+            }
+            .folderItem(chat, scope: "spaces", item: space.id, grouped: grouped)
+            .indicator(chat.spaceID == space.id)
+            .help(space.title).accessibilityLabel(space.title)
+            .accessibilityAddTraits(chat.spaceID == space.id ? .isSelected : [])
+    }
+
+    private func spaceFolder(_ folder: SidebarFolder, spaces: [Community]) -> some View {
+        let active = spaces.contains { $0.id == chat.spaceID }
+        return VStack(spacing: 8) {
+            Button { chat.folders.toggle(folder.id) } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12).fill(folder.expanded ? Ink.selected : Ink.box)
+                    if folder.expanded {
+                        Image(systemName: "folder.fill").font(.system(size: 16)).foregroundStyle(Ink.accent)
+                    } else {
+                        Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                            ForEach(0..<(spaces.count > 2 ? 2 : 1), id: \.self) { row in
+                                GridRow {
+                                    ForEach(0..<2, id: \.self) { col in
+                                        let index = row * 2 + col
+                                        if index < spaces.count { avatar(spaces[index], size: 16) }
+                                        else { Color.clear.frame(width: 16, height: 16) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.frame(width: 40, height: 40).contentShape(Rectangle())
+            }
+            .pointerStyle(.link)
+            .accessibilityLabel(folder.title).accessibilityValue(folder.expanded ? "Expanded" : "Collapsed")
+            .help(folder.title + "\n" + spaces.map(\.title).joined(separator: ", "))
+            .overlay(alignment: .bottomTrailing) {
+                if !folder.expanded {
+                    let rooms = spaces.reduce(into: Set<String>()) { $0.formUnion(chat.graph.rooms(in: $1.id)) }
+                    SpaceActivity(members: rooms, rooms: chat.rooms).allowsHitTesting(false)
+                }
+            }
+            .folderHeader(chat, folder: folder, target: spaces[0].id)
+            .indicator(!folder.expanded && active)
+            if folder.expanded {
+                ForEach(spaces) { space in spaceButton(space, grouped: true) }
+            }
+        }
+        .padding(.vertical, folder.expanded ? 4 : 0)
+        .background {
+            if folder.expanded { RoundedRectangle(cornerRadius: 16).fill(Ink.box).frame(width: 48) }
+        }
     }
 }
 

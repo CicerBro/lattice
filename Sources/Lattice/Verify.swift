@@ -12,7 +12,7 @@ extension NSView {
     }
 }
 
-private func footprint() -> Int {
+func footprint() -> Int {
     var usage = rusage_info_v2()
     let status = withUnsafeMutablePointer(to: &usage) {
         $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
@@ -36,6 +36,14 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     window.makeKeyAndOrderFront(nil)
     if CommandLine.arguments.contains("--image-check") {
         await checkImageQueue()
+        await checkMediaInputs()
+        await checkVoiceSession()
+        exit(0)
+    }
+    if CommandLine.arguments.contains("--call-benchmark") {
+        chat.demo()
+        try? await Task.sleep(for: .seconds(5))
+        await checkLiveKit()
         exit(0)
     }
     if CommandLine.arguments.contains("--sync-benchmark") {
@@ -60,16 +68,20 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     let suite = "local.Lattice.test." + UUID().uuidString
     guard let store = UserDefaults(suiteName: suite) else { exit(36) }
     let test = Preferences(store: store)
-    guard test.theme == .dark, test.alerts == .off, !test.publicReceipts, test.showRoomAvatars, test.showTopics else { exit(21) }
+    guard test.theme == .dark, test.alerts == .off, !test.publicReceipts, !test.shareTyping,
+          test.showRoomAvatars, test.showTopics else { exit(21) }
     test.alerts = .mentions
     test.publicReceipts = true
+    test.shareTyping = true
     test.theme = .light
     test.showRoomAvatars = false
     test.showTopics = false
     let restored = Preferences(store: store)
     store.removePersistentDomain(forName: suite)
-    guard restored.theme == .light, restored.alerts == .mentions, restored.publicReceipts, !restored.showRoomAvatars, !restored.showTopics else { exit(37) }
+    guard restored.theme == .light, restored.alerts == .mentions, restored.publicReceipts, restored.shareTyping,
+          !restored.showRoomAvatars, !restored.showTopics else { exit(37) }
     print("PASS dark default and saved appearance preferences")
+    await checkRoomSearch()
     await snapshotPages(chat, preferences, dir: dir, window: window, content: content)
     exit(0)
 }
@@ -93,7 +105,9 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     }
     print("PASS open sender and quoted sender profiles")
     guard let editor = content.find(Composer.Input.self) else { exit(10) }
+    await checkRoomSwitcher(chat, window: window, editor: editor)
     window.makeFirstResponder(editor)
+    await checkMentionCompletion(editor, chat: chat)
     editor.insertText("First line", replacementRange: NSRange(location: 0, length: 0))
     func pressReturn(_ flags: NSEvent.ModifierFlags) {
         let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
@@ -189,6 +203,7 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
         }
     }
     print("PASS scroll anchor on three history pages")
+    await checkTimeline(chat, table: table)
     guard let driver = table.delegate as? MessageList.Driver else { exit(43) }
     var heights = [Double]()
     var total: CGFloat = 0
@@ -226,7 +241,7 @@ private func syncedBenchmark(_ chat: Chat, _ content: NSView, _ preferences: Pre
             if chat.rooms.contains(where: { $0.id == history }) && chat.rooms.contains(where: { $0.id == privateRoom }) { break }
             try await Task.sleep(for: .milliseconds(50))
         }
-        guard chat.rooms.count == 2 else { print("FAIL sync"); exit(14) }
+        guard chat.rooms.contains(where: { $0.id == history }), chat.rooms.contains(where: { $0.id == privateRoom }) else { print("FAIL sync"); exit(14) }
         chat.select(history)
         try await Task.sleep(for: .seconds(5))
         guard chat.selected == history, chat.posts.count >= 20, content.find(NSTableView.self) != nil else {
@@ -253,6 +268,8 @@ private func syncedBenchmark(_ chat: Chat, _ content: NSView, _ preferences: Pre
         print("Synced MiB after 5s", start, "after", switches, "switches", footprint())
         print("Room selection to first event p95 ms", latencies.sorted()[switches * 95 / 100 - 1])
         guard chat.verification.ready else { print("FAIL verification listener"); exit(38) }
+        await checkDraftPersistence(chat)
+        await checkReconnect(chat)
         if let dir = env["APP_SNAPSHOT"], let window = content.window {
             preferences.pane = .account
             let settings = await settingsWindow(window, open: true)

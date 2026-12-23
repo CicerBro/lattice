@@ -11,6 +11,9 @@ struct RoomDetails: View {
     @ViewState private var notice: String?
     @ViewState private var working = false
     @ViewState private var leaving = false
+    @ViewState private var originalAlerts: RoomAlerts?
+    @ViewState private var alerts = RoomAlerts.inherit
+    @ViewState private var loadFailed = false
 
     init(chat: Chat, room: Channel) {
         self.chat = chat
@@ -37,6 +40,22 @@ struct RoomDetails: View {
             Text("Topic").font(.headline)
             TextField("Add a topic", text: $topic, axis: .vertical)
                 .lineLimit(2...4).disabled(!chat.preview && !room.canSetTopic)
+            Divider()
+            VStack(alignment: .leading, spacing: 4) {
+                if loadFailed {
+                    HStack {
+                        Text("Couldn’t load room notifications.")
+                        Button("Retry") { Task { await loadAlerts() } }
+                    }
+                } else {
+                    Picker("Notifications", selection: $alerts) {
+                        ForEach(RoomAlerts.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.disabled(originalAlerts == nil)
+                    Text("Applies across Matrix clients. Settings → Activity controls alerts on this Mac.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .task(id: room.id) { await loadAlerts() }
             if chat.preview || room.canInvite {
                 Divider()
                 Text("Invite someone").font(.headline)
@@ -54,8 +73,8 @@ struct RoomDetails: View {
                 if working { ProgressView().controlSize(.small) }
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { run(.save) }.keyboardShortcut(.defaultAction)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                              (name == room.title && topic == room.topic))
+                    .disabled((name != room.title && name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ||
+                              (name == room.title && topic == room.topic && !changedAlerts))
             }
         }
         .textFieldStyle(.roundedBorder).padding(24).frame(width: 496)
@@ -68,17 +87,39 @@ struct RoomDetails: View {
 
     private enum Action { case save, invite, leave }
 
+    private var changedAlerts: Bool { originalAlerts != nil && originalAlerts != alerts }
+
+    private func loadAlerts() async {
+        loadFailed = false
+        originalAlerts = nil
+        do {
+            if let account = chat.account {
+                let loaded = try await account.roomAlerts(room.id)
+                guard !Task.isCancelled, chat.account === account else { return }
+                alerts = loaded
+            } else { alerts = chat.previewAlerts[room.id] ?? .inherit }
+            originalAlerts = alerts
+        } catch { if !Task.isCancelled { loadFailed = true } }
+    }
+
     private func run(_ action: Action) {
         working = true
         notice = nil
         Task {
             defer { working = false }
             do {
+                if action == .leave, chat.voice.room?.id == room.id { await chat.voice.leave() }
                 if let account = chat.account {
                     switch action {
                     case .save:
-                        try await account.updateRoom(room.id, name: name == room.title ? nil : name,
-                                                     topic: topic == room.topic ? nil : topic)
+                        if changedAlerts {
+                            try await account.setRoomAlerts(alerts, for: room.id)
+                            originalAlerts = alerts
+                        }
+                        if name != room.title || topic != room.topic {
+                            try await account.updateRoom(room.id, name: name == room.title ? nil : name,
+                                                         topic: topic == room.topic ? nil : topic)
+                        }
                     case .invite:
                         try await account.invite(user, to: room.id)
                         notice = "Invitation sent."
@@ -90,7 +131,13 @@ struct RoomDetails: View {
                     if action == .leave {
                         chat.rooms.remove(at: i)
                         chat.ensureSelection()
-                    } else { chat.rooms[i] = Channel(room.id, name, topic, avatar: room.avatar) }
+                    } else {
+                        if changedAlerts { chat.previewAlerts[room.id] = alerts }
+                        if name != room.title || topic != room.topic {
+                            chat.rooms[i].title = name
+                            chat.rooms[i].topic = topic
+                        }
+                    }
                 }
                 dismiss()
             } catch { notice = "Couldn’t complete the request. Check room permissions and your connection." }

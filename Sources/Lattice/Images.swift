@@ -76,7 +76,7 @@ struct Avatar: View {
     var body: some View {
         ZStack {
             Rectangle().fill(Color.indigo.gradient)
-            Text(title.prefix(1).uppercased()).font(.headline).foregroundStyle(.white)
+            Text(title.prefix(1).uppercased()).font(.system(size: min(16, size * 0.6), weight: .semibold)).foregroundStyle(.white)
             if let bitmap { Image(nsImage: bitmap).resizable().scaledToFill() }
         }
         .frame(width: size, height: size)

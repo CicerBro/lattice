@@ -1,7 +1,7 @@
 import MatrixRustSDK
 
 package extension Account {
-    private func room(_ id: String) throws -> Room {
+    internal func room(_ id: String) throws -> Room {
         guard let room = try client.getRoom(roomId: id) else { throw Problem.noRoom }
         return room
     }

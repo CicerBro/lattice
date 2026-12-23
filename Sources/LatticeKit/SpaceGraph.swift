@@ -63,6 +63,19 @@ package struct SpaceGraph: Sendable {
     package func rooms(in id: String) -> Set<String> { descendants[id] ?? [] }
 }
 
+extension Room {
+    func spaceChildren() async throws -> [String: [String]] {
+        struct Child: Decodable { let via: [String] }
+        let decoder = JSONDecoder()
+        var edges = [String: [String]]()
+        for event in try await stateEvents(eventType: .spaceChild) {
+            if let child = try? decoder.decode(Child.self, from: Data(event.contentJson.utf8)),
+               !child.via.isEmpty { edges[event.stateKey] = child.via }
+        }
+        return edges
+    }
+}
+
 // The SDK's filter notifications cover two display levels. Rebuild direct edges
 // from local state when they change, coalescing bursts during initial sync.
 final class SpaceObserver: SpaceServiceSpaceFiltersListener {
@@ -70,20 +83,13 @@ final class SpaceObserver: SpaceServiceSpaceFiltersListener {
     init(_ changes: AsyncStream<Void>.Continuation) { self.changes = changes }
     func onUpdate(filterUpdates: [SpaceFilterUpdate]) { changes.yield(()) }
 
-    private struct Child: Decodable { let via: [String] }
-
     static func joined(_ client: Client) async -> [Community] {
         var result = [Community]()
         for room in client.rooms() where room.isSpace() && room.membership() == .joined {
             if Task.isCancelled { return [] }
-            let events = (try? await room.stateEvents(eventType: .spaceChild)) ?? []
-            var children = Set<String>()
-            for event in events {
-                if let child = try? JSONDecoder().decode(Child.self, from: Data(event.contentJson.utf8)),
-                   !child.via.isEmpty { children.insert(event.stateKey) }
-            }
+            let children = (try? await room.spaceChildren()) ?? [:]
             result.append(Community(room.id(), room.displayName() ?? room.rawName() ?? room.id(),
-                                    children, avatar: room.avatarUrl()))
+                                    Set(children.keys), avatar: room.avatarUrl()))
         }
         return result.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }

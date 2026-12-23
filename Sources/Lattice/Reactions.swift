@@ -1,8 +1,11 @@
-import AppKit
+import SwiftUI
 import LatticeKit
 
 final class Reactions: NSView {
-    private static let common = ["👍", "❤️", "😂", "🎉", "🔥", "👀", "✅", "🚀", "🙏", "👎", "😮", "😢"]
+    private(set) weak var popover: NSPopover?
+    var eventID: String? {
+        didSet { if oldValue != eventID { popover?.close() } }
+    }
     var toggle: ((String) -> Void)?
     private var counts = [EmojiCount]()
     private var chips = [NSButton]()
@@ -56,28 +59,23 @@ final class Reactions: NSView {
         if counts.indices.contains(button.tag) { toggle?(counts[button.tag].key) }
     }
 
-    @objc func showMenu(_ sender: NSButton) {
-        let picker = NSMenu()
-        let existing = counts.map(\.key)
-        for emoji in existing + Self.common.filter({ !existing.contains($0) }) {
-            let entry = counts.first { $0.key == emoji }
-            let title = String(emoji.prefix(40)) + (entry.map { "   \($0.count)" } ?? "")
-            let item = picker.addItem(withTitle: title, action: #selector(choose), keyEquivalent: "")
-            item.representedObject = emoji
-            item.target = self
-            item.state = entry?.mine == true ? .on : .off
-        }
-        picker.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height), in: sender)
-    }
-
-    @objc private func choose(_ item: NSMenuItem) {
-        if let key = item.representedObject as? String { toggle?(key) }
+    @objc func showMenu(_ sender: NSView) {
+        if let popover, popover.isShown { popover.close(); return }
+        guard let toggle, eventID != nil else { return }
+        let card = NSPopover()
+        card.behavior = .transient
+        card.contentViewController = NSHostingController(rootView: EmojiPicker(reactions: counts) { [weak card] key in
+            card?.close()
+            toggle(key)
+        })
+        card.show(relativeTo: sender.bounds, of: sender, preferredEdge: .maxY)
+        popover = card
     }
 }
 
 extension Chat {
     func react(to event: String, key: String) {
-        guard let id = selected, let index = posts.firstIndex(where: { $0.eventID == event }) else { return }
+        guard selected != nil, let index = posts.firstIndex(where: { $0.eventID == event }) else { return }
         if preview {
             var entries = posts[index].reactions
             if let i = entries.firstIndex(where: { $0.key == key }) {
@@ -88,7 +86,7 @@ extension Chat {
                 entries.append(EmojiCount(key, 1, mine: true))
             }
             posts[index].reactions = entries
-            history[id] = posts
+            savePreviewHistory()
         } else if let active {
             Task {
                 do { try await active.react(event, key: key) }

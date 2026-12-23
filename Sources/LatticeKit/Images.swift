@@ -5,6 +5,10 @@ import MatrixRustSDK
 package enum Decode {
     package static func thumbnail(_ data: Data, limit: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return thumbnail(source, limit: limit)
+    }
+
+    package static func thumbnail(_ source: CGImageSource, limit: Int) -> CGImage? {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

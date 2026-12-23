@@ -15,7 +15,11 @@ func checkActivity(_ chat: Chat, table: NSTableView) async {
           chat.openAlert("development"), chat.selected == "development",
           chat.filtered.contains(where: { $0.id == "development" }),
           chat.current?.hasUnread == true else { print("FAIL notification route"); exit(39) }
-    print("PASS alert filters, deduplication and navigation across Spaces")
+    guard chat.openAlert("general", thread: "general8"), chat.threadRoot == "general8",
+          chat.openAlert("general"), chat.threadRoot == nil, chat.openAlert("development") else {
+        print("FAIL thread alert route"); exit(90)
+    }
+    print("PASS alert filters, deduplication and navigation across Spaces and threads")
     // A shell-launched snapshot may never become the key window.
     guard let clip = table.enclosingScrollView?.contentView else { exit(40) }
     final class Focus { var active = false }
@@ -36,4 +40,22 @@ func checkActivity(_ chat: Chat, table: NSTableView) async {
     }
     guard reports == ["latest"] else { print("FAIL read dwell", reports); exit(42) }
     print("PASS background suppression and foreground dwell on the latest event")
+}
+
+func checkReconnect(_ chat: Chat) async {
+    guard let service = chat.directory, let conversation = chat.active else { exit(87) }
+    await service.stop()
+    for _ in 0..<100 where chat.connection == "Connected" {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    guard chat.connection != "Connected" else { print("FAIL sync did not stop"); exit(88) }
+    chat.connectivity.resume()
+    chat.connectivity.resume()
+    for _ in 0..<200 where chat.connection != "Connected" {
+        try? await Task.sleep(for: .milliseconds(25))
+    }
+    guard chat.connection == "Connected", chat.active === conversation, chat.directory === service else {
+        print("FAIL resume existing sync"); exit(89)
+    }
+    print("PASS sync resumed after a wake without replacing the open conversation")
 }

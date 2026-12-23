@@ -4,29 +4,36 @@ import LatticeKit
 struct MessageBox: View {
     let chat: Chat
     let room: Channel
-    private var file: URL? { chat.files[room.id] }
-    private var sending: Bool { chat.uploads[room.id] != nil }
-    private var empty: Bool {
-        file == nil && (chat.drafts[room.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+    @ViewState private var dropping = false
 
     var body: some View {
+        let key = chat.draftKey(room.id)
+        let file = chat.files[key]
+        let sending = chat.uploads[key] != nil
+        let empty = file == nil && (chat.drafts[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let destination = chat.threadRoot != nil ? "Reply in thread" : "Message #\(room.title)"
         VStack(spacing: 0) {
             if let file {
                 HStack(spacing: 8) {
-                    Image(systemName: "paperclip")
+                    DraftThumbnail(file: file)
                     Text(file.lastPathComponent).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     if sending {
                         ProgressView().controlSize(.small)
-                        Text("Uploading…")
+                        Text("Processing…")
                     } else {
-                        Button { chat.files[room.id] = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        Button { chat.removeAttachment(key) } label: { Image(systemName: "xmark.circle.fill") }
                             .buttonStyle(.plain).help("Remove attachment").accessibilityLabel("Remove attachment")
                     }
                 }
                 .padding(.horizontal, 16).frame(height: 40)
                 Divider()
+            } else if sending {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Preparing image…")
+                    Spacer()
+                }.padding(.horizontal, 16).frame(height: 40)
             }
             HStack(spacing: 8) {
                 Button {
@@ -36,17 +43,17 @@ struct MessageBox: View {
                     panel.prompt = "Attach"
                     guard let window = NSApp.keyWindow else { return }
                     panel.beginSheetModal(for: window) { response in
-                        guard response == .OK, let url = panel.url, chat.selected == room.id else { return }
-                        chat.files[room.id] = url
+                        guard response == .OK, let url = panel.url else { return }
+                        chat.attach([url], room: key)
                     }
                 } label: {
                     Image(systemName: "plus").font(.system(size: 20)).frame(width: 28, height: 32)
                 }.buttonStyle(.plain).foregroundStyle(Ink.secondary).help("Attach a file")
                     .accessibilityLabel("Attach a file").disabled(sending)
-                Composer(roomID: room.id, replyID: chat.replies[room.id]?.eventID, file: file,
-                         text: Binding(get: { chat.drafts[room.id] ?? "" }, set: { chat.drafts[room.id] = $0 }),
-                         placeholder: file == nil ? "Message #\(room.title)" : "Add a caption…") { chat.send(room.id) }
-                Button { chat.send(room.id) } label: {
+                InteractiveComposer(chat: chat, roomID: key, replyID: chat.replies[key]?.eventID, file: file,
+                                    text: Binding(get: { chat.drafts[key] ?? "" }, set: { chat.drafts[key] = $0 }),
+                                    placeholder: file == nil ? destination : "Add a caption…") { chat.send(key) }
+                Button { chat.send(key) } label: {
                     Image(systemName: "arrow.up.circle.fill").font(.system(size: 26))
                 }.disabled(empty || sending).buttonStyle(.plain).foregroundStyle(Ink.accent)
                     .help("Send (Return)").accessibilityLabel("Send")
@@ -55,7 +62,13 @@ struct MessageBox: View {
         }
         .disabled(!chat.preview && chat.active == nil)
         .background(Ink.box, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.edge))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(dropping ? Ink.accent : Ink.edge, lineWidth: dropping ? 2 : 1))
+        .dropDestination(for: URL.self, isEnabled: !sending && (chat.preview || chat.active != nil)) { urls, _ in
+            chat.attach(urls, room: key)
+        }
+        .onDropSessionUpdated { session in
+            dropping = session.phase == .entering || session.phase == .active
+        }
         .padding(6) // grid: ok measured composer inset
     }
 }
@@ -69,9 +82,9 @@ extension Chat {
             var post = Post(UUID().uuidString, user, "Robin", body,
                             Date(), eventID: UUID().uuidString, quote: reply)
             post.avatar = user
+            post.mentions = Mention.ids(in: body)
             post.attachment = Attachment(local: file)
-            posts.append(post)
-            history[room] = posts
+            appendPreview(post, key: room)
             files[room] = nil
             drafts[room] = nil
             replies[room] = nil
@@ -79,12 +92,13 @@ extension Chat {
         } else if let active, let account {
             uploads[room] = Task {
                 do {
-                    try await active.upload(file, caption: caption == "" ? nil : caption, replyingTo: reply?.eventID)
+                    try await active.upload(file, caption: caption == "" ? nil : caption, replyingTo: reply?.eventID,
+                                            mentioning: Mention.ids(in: caption ?? ""))
                     guard self.account === account else { return }
-                    files[room] = nil
+                    removeAttachment(room)
                     if drafts[room] == caption { drafts[room] = nil }
                     if replies[room] == reply { replies[room] = nil }
-                    if room == selected { jump += 1 }
+                    if let selected, draftKey(selected) == room { jump += 1 }
                 } catch {
                     guard self.account === account else { return }
                     notice = "Couldn’t upload \(file.lastPathComponent). Your attachment is still in the draft."
@@ -128,12 +142,12 @@ final class MediaButton: NSButton {
         imageScaling = .scaleProportionallyUpOrDown
         lineBreakMode = .byTruncatingMiddle
         target = self
-        action = #selector(save)
+        action = #selector(openFile)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    @objc private func save() {
+    @objc private func openFile() {
         if let file { download?(file) }
     }
 
@@ -145,11 +159,12 @@ final class MediaButton: NSButton {
         image = nil
         guard let media else { return }
         layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.10).cgColor
-        toolTip = "Save " + media.name
-        setAccessibilityLabel("Save " + media.name)
+        let action = media.isImage ? "View " : "Save "
+        toolTip = action + media.name
+        setAccessibilityLabel(action + media.name)
         imageScaling = .scaleNone
         imagePosition = .imageLeft
-        image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+        image = NSImage(systemSymbolName: media.isImage ? "photo" : "arrow.down.circle", accessibilityDescription: nil)
         title = "  " + media.name
         guard media.isImage else { return }
         request = Task { [weak self] in

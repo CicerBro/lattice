@@ -9,7 +9,7 @@ struct MessageChange: Identifiable {
 
 extension Chat {
     func changeMessage(_ change: MessageChange, text: String) async throws {
-        guard let room = selected, let event = change.post.eventID,
+        guard selected != nil, let event = change.post.eventID,
               let index = posts.firstIndex(where: { $0.eventID == event && $0.sender == user }),
               change.deleting || posts[index].editable else { throw Problem.noRoom }
         if preview {
@@ -18,12 +18,13 @@ extension Chat {
                 posts[index] = Post(old.id, old.sender, old.name, "Message removed", old.date)
             } else {
                 posts[index].text = text
+                posts[index].mentions = Mention.ids(in: text)
                 posts[index].edited = true
             }
             for i in posts.indices where posts[i].quote?.eventID == event {
                 posts[i].quote = Quote(event, user, change.post.name, posts[index].text)
             }
-            history[room] = posts
+            savePreviewHistory()
         } else if let active {
             if change.deleting { try await active.removeMessage(event) }
             else { try await active.editMessage(event, text: text) }

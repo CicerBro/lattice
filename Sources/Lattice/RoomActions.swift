@@ -4,6 +4,11 @@ import SwiftUI
 extension Chat {
     func openWhenJoined(_ id: String) {
         pendingRoom = id
+        if spaces.contains(where: { $0.id == id }) {
+            pendingRoom = nil
+            chooseSpace(id)
+            return
+        }
         guard rooms.contains(where: { $0.id == id }) else { return }
         pendingRoom = nil
         filter = ""

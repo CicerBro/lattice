@@ -6,10 +6,9 @@ struct Workspace: View {
     @Environment(Preferences.self) private var preferences
     @Environment(\.openSettings) private var openSettings
     @ViewState private var recent = [String]()
-    @FocusState private var searching: Bool
     @ViewState private var confirmLogout = false
     @ViewState private var info = false
-    @ViewState private var count = 500
+    @ViewState private var fitsMembers = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,6 +46,7 @@ struct Workspace: View {
             }
         }
         .gridArea("chat", inset: 0)
+        .attachmentViewer(chat)
         .task(id: chat.account?.credentials.device) {
             if let account = chat.account { await chat.verification.watch(account) }
         }
@@ -58,6 +58,7 @@ struct Workspace: View {
             recent.append(value)
             if recent.count > 3 { recent.removeFirst() }
         }
+        .sheet(isPresented: $chat.switchingRooms) { RoomSwitcher(chat: chat) }
         .sheet(item: $chat.hub) { RoomHub(chat: chat, initial: $0) }
         .sheet(item: $chat.change) { MessageChangeSheet(chat: chat, change: $0) }
         .alert("Sign out of Matrix?", isPresented: $confirmLogout) {
@@ -71,13 +72,13 @@ struct Workspace: View {
 
     var tabs: some View {
         HStack(spacing: 8) {
-            Button { searching = true } label: { Image(systemName: "magnifyingglass").frame(width: 32, height: 28) }
-                .keyboardShortcut("k").help("Find a room (⌘K)")
+            Button { chat.switchingRooms = true } label: { Image(systemName: "magnifyingglass").frame(width: 32, height: 28) }
+                .help("Find a room (⌘K)").accessibilityLabel("Find a room")
             ForEach(recent, id: \.self) { id in
                 if let room = chat.rooms.first(where: { $0.id == id }) {
                     Button { chat.select(id) } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "number")
+                            Image(systemName: room.channelSymbol)
                             Text(room.title).lineLimit(1)
                             Spacer(minLength: 0)
                         }
@@ -93,12 +94,8 @@ struct Workspace: View {
             Spacer(minLength: 4)
             if chat.preview {
                 Button("Exit preview") { Task { await chat.end() } }.foregroundStyle(Ink.accent)
-            } else if chat.connection == "Sync stopped" {
-                Button("Reconnect") {
-                    chat.notice = nil
-                    if chat.syncingFailed, let account = chat.account { chat.begin(account) }
-                    else { Task { await chat.directory?.start() } }
-                }
+            } else if ["Sync stopped", "Offline"].contains(chat.connection) {
+                Button("Reconnect") { chat.reconnect() }
             }
         }
         .buttonStyle(.plain)
@@ -121,39 +118,24 @@ struct Workspace: View {
                     Divider()
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
-                        TextField("Find a room", text: $chat.filter).textFieldStyle(.plain).focused($searching)
+                        TextField("Find a room", text: $chat.filter).textFieldStyle(.plain)
                         if !chat.filter.isEmpty {
                             Button { chat.filter = "" } label: { Image(systemName: "xmark.circle.fill") }
                                 .accessibilityLabel("Clear search")
-                        } else { Text("⌘K").font(.caption) }
+                        } else {
+                            Button("⌘K") { chat.switchingRooms = true }
+                                .pointerStyle(.link).font(.caption).help("Search all rooms and direct messages")
+                        }
                     }.foregroundStyle(Ink.secondary).padding(.horizontal, 8).frame(height: 32)
                         .background(Ink.box, in: RoundedRectangle(cornerRadius: 8)).padding(12)
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 2) {
-                            SpaceLinks(chat: chat)
-                            Text(chat.pinnedOnly ? "Starred rooms" : "Text channels")
-                                .font(.system(size: 14, weight: .regular, design: .rounded)).foregroundStyle(Ink.inactiveRoom)
-                                .padding(.vertical, 8).padding(.leading, 8)
-                            ForEach(chat.filtered) { room in
-                                RoomButton(pictures: chat.pictures, room: room, selected: room.id == chat.selected,
-                                           pinned: chat.pinned.contains(room.id)) { chat.select(room.id) }
-                            }
-                            if chat.filtered.isEmpty {
-                                SpaceLinks(chat: chat)
-                            Text(chat.pinnedOnly ? "Star a room in its header to see it here." : "No matching rooms")
-                                    .foregroundStyle(Ink.secondary).padding(8)
-                            }
-                            if chat.rooms.count >= count {
-                                Button("More rooms") { chat.directory?.more(); count += 500 }.padding(8)
-                            }
-                        }.padding(.horizontal, 8)
-                    }
+                    RoomList(chat: chat)
                 }.frame(width: 221) // grid: ok measured Discord geometry
             }
+            VoiceDock(chat: chat)
             HStack(spacing: 8) {
                 Avatar(pictures: chat.pictures, url: chat.profile, title: String(chat.user.dropFirst()), size: 32)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(chat.user).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                    Text(chat.displayName ?? chat.user).help(chat.user).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                     HStack(spacing: 4) {
                         Circle().fill(chat.connection == "Connected" ? .green : Ink.secondary).frame(width: 8, height: 8)
                         Text(chat.connection).font(.caption).foregroundStyle(Ink.secondary)
@@ -184,13 +166,16 @@ struct Workspace: View {
     func conversation(_ room: Channel) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "number").foregroundStyle(Ink.secondary)
+                Image(systemName: room.channelSymbol).foregroundStyle(Ink.secondary)
                 Text(room.title).font(.system(size: 16, weight: .medium, design: .rounded)).lineLimit(1).layoutPriority(1)
                 if preferences.showTopics, !room.topic.isEmpty { Text("·  " + room.topic).font(.system(size: 14, design: .rounded)).lineLimit(1).foregroundStyle(Ink.secondary) }
                 Spacer(minLength: 0)
-                Button { chat.find = chat.find == nil ? RoomFind() : nil } label: {
-                    Image(systemName: "magnifyingglass")
-                }.keyboardShortcut("f").help("Find messages (⌘F)").accessibilityLabel("Find messages")
+                if !room.isVoice {
+                    ThreadBrowserButton(chat: chat, room: room)
+                    Button { chat.find = chat.find == nil ? RoomFind() : nil } label: {
+                        Image(systemName: "magnifyingglass")
+                    }.keyboardShortcut("f").help("Find messages (⌘F)").accessibilityLabel("Find messages")
+                }
                 if chat.active?.encrypted == true {
                     Image(systemName: "lock.fill").foregroundStyle(.green).help("End-to-end encrypted")
                 }
@@ -199,11 +184,45 @@ struct Workspace: View {
                 } label: {
                     Image(systemName: chat.pinned.contains(room.id) ? "star.fill" : "star")
                 }.help(chat.pinned.contains(room.id) ? "Remove from favourites" : "Add to favourites")
+                Button { chat.showingMembers.toggle() } label: {
+                    Image(systemName: chat.showingMembers ? "person.2.fill" : "person.2")
+                        .foregroundStyle(chat.showingMembers ? Ink.accent : .primary)
+                }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+                .help(chat.showingMembers ? "Hide members (⇧⌘M)" : "Show members (⇧⌘M)")
+                .accessibilityLabel(chat.showingMembers ? "Hide members" : "Show members")
                 Button { info.toggle() } label: { Image(systemName: "info.circle") }
                     .help("Room details")
                     .sheet(isPresented: $info) { RoomDetails(chat: chat, room: room).id(room.id) }
             }.font(.system(size: 16)).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
             Divider()
+            HStack(spacing: 0) {
+                if room.isVoice {
+                    VoicePanel(chat: chat, room: room)
+                } else {
+                    messages(room)
+                }
+                if chat.showingMembers && fitsMembers {
+                    Divider()
+                    MembersPanel(chat: chat)
+                }
+            }
+            .onGeometryChange(for: Bool.self) { $0.size.width >= 760 } action: { fitsMembers = $0 }
+            .overlay(alignment: .trailing) {
+                if chat.showingMembers && !fitsMembers {
+                    HStack(spacing: 0) {
+                        Color.black.opacity(0.16).onTapGesture { chat.showingMembers = false }
+                        MembersPanel(chat: chat).background(Ink.rail)
+                    }
+                }
+            }
+        }
+    }
+
+    private func messages(_ room: Channel) -> some View {
+        let key = chat.draftKey(room.id)
+        return VStack(spacing: 0) {
+            if chat.threadRoot != nil { ThreadHeader(chat: chat) }
             if chat.posts.contains(where: \.needsKeys) {
                 HStack(spacing: 12) {
                     Image(systemName: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
@@ -222,10 +241,10 @@ struct Workspace: View {
                 }.padding(12).background(Ink.box)
             }
             if let find = chat.find { FindBar(chat: chat, find: find) }
-            MessageList(match: chat.find?.current, change: { chat.change = $0 }, unread: room.hasUnread, read: { event in
+            MessageList(chat: chat, match: chat.find?.current, change: { chat.change = $0 }, unread: chat.threadRoot == nil && room.hasUnread, read: { event in
                 chat.read(event, in: room.id, share: preferences.publicReceipts)
-            }, download: chat.download, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
-                chat.replies[room.id] = quote
+            }, download: chat.openAttachment, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
+                chat.replies[key] = quote
             }, posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {
                 Task { await chat.older() }
             }
@@ -236,50 +255,21 @@ struct Workspace: View {
                     Ink.canvas.overlay { ProgressView().controlSize(.small) }
                 }
             }
-            if let quote = chat.replies[room.id] {
+            if let quote = chat.replies[key] {
                 HStack(spacing: 8) {
                     Image(systemName: "arrowshape.turn.up.left.fill")
                     Text("Replying to " + quote.name).fontWeight(.semibold).lineLimit(1)
                     Text(quote.excerpt).foregroundStyle(Ink.secondary).lineLimit(1)
                     Spacer(minLength: 0)
-                    Button { chat.replies[room.id] = nil } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { chat.replies[key] = nil } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).help("Cancel reply").keyboardShortcut(.cancelAction)
                 }
                 .padding(.horizontal, 12).frame(height: 32)
                 .background(Ink.selected, in: RoundedRectangle(cornerRadius: 8))
                 .padding(.horizontal, 8)
             }
+            if chat.threadRoot == nil { TypingLine(chat: chat) }
             MessageBox(chat: chat, room: room)
         }
-    }
-}
-
-
-private struct RoomButton: View {
-    @Environment(Preferences.self) private var preferences
-    let pictures: Pictures
-    let room: Channel
-    let selected, pinned: Bool
-    let action: () -> Void
-    @ViewState private var hover = false
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                if preferences.showRoomAvatars, let url = room.avatar {
-                    Avatar(pictures: pictures, url: url, title: room.title, size: 20)
-                } else { Image(systemName: "number") }
-                Text(room.title).lineLimit(1)
-                Spacer(minLength: 0)
-                if pinned { Image(systemName: "star.fill").font(.caption).foregroundStyle(Ink.accent) }
-                if room.mentions > 0 { UnreadBadge(count: room.mentions, mention: true) }
-                else if room.unread > 0 { UnreadBadge(count: room.unread) }
-            }
-            .font(.system(size: 16, weight: room.hasUnread ? .semibold : selected ? .medium : .regular, design: .rounded))
-            .foregroundStyle(selected || hover || room.hasUnread ? Color.primary : Ink.inactiveRoom)
-            .padding(.horizontal, 8).frame(height: 32)
-            .background(selected ? Ink.selected : hover ? Ink.box : .clear, in: RoundedRectangle(cornerRadius: 8))
-            .contentShape(Rectangle())
-        }.pointerStyle(.link).onHover { hover = $0 }
-            .help(room.hasUnread ? "\(room.title) · \(room.unread) unread · \(room.mentions) mentions" : room.title)
     }
 }

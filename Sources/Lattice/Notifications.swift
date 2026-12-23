@@ -23,21 +23,23 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
     weak var chat: Chat?
     var openWindow: OpenWindowAction?
     var viewingChat = false
-    private var pending: (device: String, room: String)?
+    private var pending: (device: String, room: String, thread: String?)?
 
     func listen(_ service: DirectorySync, device: String) async {
         var filter = AlertFilter()
         for await alert in service.alerts {
             guard !Task.isCancelled, let chat, chat.directory === service else { return }
-            let visible = viewingChat && NSApp.isActive && chat.selected == alert.room
+            let visible = viewingChat && NSApp.isActive && NSApp.keyWindow?.occlusionState.contains(.visible) == true
+                && chat.selected == alert.room && chat.threadRoot == alert.thread
             guard filter.accepts(alert.event, mention: alert.mention, mode: preferences?.alerts ?? .off,
                                  visible: visible) else { continue }
             let content = UNMutableNotificationContent()
             content.title = alert.title
             content.body = alert.mention ? "You were mentioned" : "New message"
             if alert.noisy { content.sound = .default }
-            content.threadIdentifier = alert.room
+            content.threadIdentifier = alert.thread ?? alert.room
             content.userInfo = ["room": alert.room, "device": device]
+            if let thread = alert.thread { content.userInfo["thread"] = thread }
             let request = UNNotificationRequest(identifier: alert.event, content: content, trigger: nil)
             try? await UNUserNotificationCenter.current().add(request)
         }
@@ -53,11 +55,11 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let room = info["room"] as? String, let device = info["device"] as? String else { return }
-        await open(room, device: device)
+        await open(room, device: device, thread: info["thread"] as? String)
     }
 
-    private func open(_ room: String, device: String) {
-        pending = (device, room)
+    private func open(_ room: String, device: String, thread: String?) {
+        pending = (device, room, thread)
         NSApp.activate()
         openWindow?(id: "main")
         route()
@@ -67,7 +69,7 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
     func route() {
         guard let pending, let chat, let device = chat.account?.credentials.device else { return }
         guard device == pending.device else { self.pending = nil; return }
-        if chat.openAlert(pending.room) { self.pending = nil }
+        if chat.openAlert(pending.room, thread: pending.thread) { self.pending = nil }
     }
 
     func clear() {
@@ -77,10 +79,11 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
 }
 
 extension Chat {
-    func openAlert(_ room: String) -> Bool {
+    func openAlert(_ room: String, thread: String? = nil) -> Bool {
         guard rooms.contains(where: { $0.id == room }) else { return false }
         filter = ""
         select(room)
+        if let thread { openThread(root: thread) }
         jump += 1
         return true
     }
@@ -96,7 +99,7 @@ struct AlertSettings: View {
             Picker("Notify me", selection: Binding(get: { preferences.alerts }, set: choose)) {
                 ForEach(AlertMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.disabled(requesting)
-            Text("While Lattice is running, alerts follow your Matrix rules and show the room name without message text.")
+            Text("Alerts continue when you close the window. Quit Lattice to stop them. Only room names appear in alerts.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if denied {
                 Text("Allow notifications for Lattice in System Settings → Notifications.")

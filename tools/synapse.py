@@ -1,6 +1,7 @@
 """Ephemeral loopback homeserver. Run with a Python environment containing matrix-synapse."""
 import os, pathlib, secrets, subprocess, sys, tempfile, time
 import requests, yaml
+import rtc_fixture
 
 binary = pathlib.Path(sys.argv[1]).resolve()
 app = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
@@ -13,10 +14,12 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(start + ["--server-name", "localhost", "--generate-config", "--report-stats=no"], check=True)
     file = pathlib.Path("homeserver.yaml")
     config = yaml.safe_load(file.read_text())
+    rtc = rtc_fixture.start(config, sticky=os.environ.get("RTC_STICKY") == "1")
     config.update(listeners=[dict(type="http", port=port, bind_addresses=["127.0.0.1"],
                                   resources=[dict(names=["client"])])],
                   # The loopback checks sign several disposable devices in from one address.
                   rc_login=dict(address=dict(per_second=1, burst_count=12)),
+                  room_list_publication_rules=[dict(action="allow", user_id="@*:localhost")],
                   federation_domain_whitelist=[], rc_message=dict(per_second=100, burst_count=200),
                   trusted_key_servers=[], suppress_key_server_warning=True)
     file.write_text(yaml.safe_dump(config))
@@ -54,9 +57,12 @@ with tempfile.TemporaryDirectory() as tmp:
                     initial_state=[dict(type="m.room.encryption", state_key="",
                                         content=dict(algorithm="m.megolm.v1.aes-sha2"))]))["room_id"]
         call(f"rooms/{room}/join", {}, b)
-        park = call("createRoom", dict(name="Park", room_alias_name="park", preset="public_chat"), b)["room_id"]
+        park = call("createRoom", dict(name="Park", room_alias_name="park", visibility="public", preset="public_chat"), b)["room_id"]
+        voice_space = call("createRoom", dict(name="Voice", invite=["@anna:localhost"],
+                           creation_content={"type": "m.space"}), b)["room_id"]
+        call(f"rooms/{voice_space}/join", {}, a)
         history = call("createRoom", dict(name="History"))["room_id"]
-        space = call("createRoom", dict(name="Studio", creation_content={"type": "m.space"}))["room_id"]
+        space = call("createRoom", dict(name="Studio", visibility="public", preset="public_chat", creation_content={"type": "m.space"}))["room_id"]
         call(f"rooms/{space}/state/m.room.avatar", {"url": avatar}, method="PUT")
         sub = call("createRoom", dict(name="Projects", creation_content={"type": "m.space"}))["room_id"]
         deep = call("createRoom", dict(name="Archive", creation_content={"type": "m.space"}))["room_id"]
@@ -65,8 +71,10 @@ with tempfile.TemporaryDirectory() as tmp:
         for n in range(65):
             call(f"rooms/{history}/send/m.room.message/{n}", dict(msgtype="m.text", body=str(n)), method="PUT")
         subprocess.run([binary], check=True, timeout=90,
-                       env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room, TEST_HISTORY=history, TEST_PARK=park))
-        events = requests.get(api + f"rooms/{room}/messages?dir=b&limit=5", headers=a).json()["chunk"]
+                       env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room, TEST_HISTORY=history, TEST_PARK=park,
+                                TEST_VOICE_SPACE=voice_space))
+        rtc_fixture.check(rtc, api, b)
+        events = requests.get(api + f"rooms/{room}/messages?dir=b&limit=20", headers=a).json()["chunk"]
         assert any(e["type"]=="m.room.encrypted" for e in events)
         assert not any(e["type"]=="m.room.message" for e in events)
         print("PASS server saw ciphertext")
@@ -80,5 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     dest.write_bytes((pathlib.Path(scratch) / "security.png").read_bytes())
                     print("Saved", dest)
     finally:
+        rtc.shutdown()
+        rtc.server_close()
         server.terminate()
         server.wait(timeout=15)

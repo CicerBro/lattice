@@ -10,8 +10,8 @@ final class MessageCell: NSView {
     let author = SenderButton()
     let quotedAuthor = SenderButton()
     let time = NSTextField(labelWithString: "")
-    let body = NSTextField(wrappingLabelWithString: "")
-    let excerpt = NSTextField(labelWithString: "")
+    let body = MessageLabel(wrappingLabelWithString: "")
+    let excerpt = MessageLink()
     let media = MediaButton()
     private(set) var playback: InlinePlayback?
     var mediaHeight: CGFloat = 0
@@ -20,39 +20,41 @@ final class MessageCell: NSView {
                                               accessibilityDescription: "React")!, target: nil, action: nil)
     let replyButton = NSButton(image: NSImage(systemSymbolName: "arrowshape.turn.up.left.fill",
                                               accessibilityDescription: "Reply")!, target: nil, action: nil)
-    var change: ((Bool) -> Void)?
-    private var canChange = false
-    private var editable = false
-    private let more = NSButton(image: NSImage(systemSymbolName: "ellipsis", accessibilityDescription: "Message actions")!,
+    var post: Post?
+    var onAction: ((Action) -> Void)?
+    var canChange = false
+    var insideThread = false
+    private var footer: MessageLink?
+    private var discard: MessageLink?
+    let more = NSButton(image: NSImage(systemSymbolName: "ellipsis", accessibilityDescription: "Message actions")!,
                                 target: nil, action: nil)
-    var onReply: (() -> Void)?
     var compact = false
     var marker = false
     private var quotedName = ""
     private var quotedTint = NSColor.secondaryLabelColor
     var searchHit = false
+    private var flashID: UUID?
+
+    func flash() {
+        let id = UUID()
+        flashID = id
+        needsDisplay = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.flashID == id else { return }
+            self.flashID = nil
+            self.needsDisplay = true
+        }
+    }
     var highlighted = false
     var canReply = false
     var hovering = false
     var offset: CGFloat { excerpt.isHidden ? 0 : 24 }
 
-    @objc func replyNow() { if canReply { onReply?() } }
-
-    @objc private func actions() {
-        let menu = NSMenu()
-        if editable {
-            menu.addItem(withTitle: "Edit message…", action: #selector(editText), keyEquivalent: "").target = self
-        }
-        menu.addItem(withTitle: "Remove message…", action: #selector(removeText), keyEquivalent: "").target = self
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: more.bounds.height), in: more)
-    }
-
-    @objc private func editText() { change?(false) }
-    @objc private func removeText() { change?(true) }
+    @objc func replyNow() { if canReply { onAction?(.reply) } }
 
     override func mouseEntered(with event: NSEvent) {
         hovering = true
-        more.isHidden = !canChange
+        more.isHidden = marker
         reactButton.isHidden = !canReply
         replyButton.isHidden = !canReply
     }
@@ -72,7 +74,7 @@ final class MessageCell: NSView {
                 withAttributes: [.font: NSFont.boldSystemFont(ofSize: 11), .foregroundColor: NSColor.systemRed])
             return
         }
-        if searchHit {
+        if searchHit || flashID != nil {
             NSColor.systemIndigo.withAlphaComponent(0.25).setFill()
             bounds.fill()
         } else if highlighted {
@@ -105,7 +107,9 @@ final class MessageCell: NSView {
     init() {
         super.init(frame: .zero)
         [avatar, author, time, body, excerpt, quotedAuthor, replyButton].forEach { addSubview($0) }
-        excerpt.lineBreakMode = .byTruncatingTail
+        excerpt.target = self
+        excerpt.action = #selector(openOriginal)
+        excerpt.toolTip = "Jump to original message"
         more.target = self
         more.action = #selector(actions)
         more.isBordered = false
@@ -142,14 +146,18 @@ final class MessageCell: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func configure(_ message: Post, _ grouped: Bool, _ user: String, pictures: Pictures) {
+    func configure(_ message: Post, _ grouped: Bool, _ user: String, pictures: Pictures, insideThread: Bool) {
+        self.insideThread = insideThread
+        if post?.id != message.id { flashID = nil }
+        post = message
         needsDisplay = true
         marker = message.readMarker
         highlighted = message.sender != user && (message.quote?.sender == user || message.mentions.contains(user))
         canReply = message.eventID != nil
         canChange = canReply && message.sender == user
-        editable = message.editable
-        more.isHidden = !canChange || !hovering
+        configureFooter(message)
+        reactions.eventID = message.eventID
+        more.isHidden = marker || !hovering
         mediaHeight = message.attachment?.rowHeight ?? 0
         if let file = message.attachment, file.playable {
             if playback == nil {
@@ -175,14 +183,14 @@ final class MessageCell: NSView {
             quotedTint = senderTint(quote.sender)
             quotedAuthor.configure(name: quote.name, sender: quote.sender, avatar: quote.avatar,
                                    pictures: pictures, tint: quotedTint, quoted: true)
-            excerpt.stringValue = quote.excerpt
+            excerpt.title = quote.excerpt
         }
         let grouped = grouped || marker
         compact = grouped
         avatar.isHidden = grouped
         author.isHidden = grouped
         time.isHidden = grouped
-        body.stringValue = message.text
+        MessageText.configure(body, with: message)
         if !grouped {
             let tint = senderTint(message.sender)
             avatar.layer?.backgroundColor = tint.withAlphaComponent(0.19).cgColor
@@ -190,12 +198,45 @@ final class MessageCell: NSView {
             initials.stringValue = message.name.filter { $0 != "@" }.prefix(1).uppercased()
             author.configure(name: message.name, sender: message.sender, avatar: message.avatar,
                              pictures: pictures, tint: tint)
+            time.textColor = message.failedTransactionID == nil ? .secondaryLabelColor : .systemRed
             time.stringValue = message.date.formatted(date: Calendar.current.isDateInToday(message.date) ? .omitted : .abbreviated,
                                                        time: .shortened) + (message.status.map { "  ·  " + $0 } ?? "")
             if message.edited { time.stringValue += "  ·  Edited" }
             if message.readers > 0 { time.stringValue += "  ·  Read by \(message.readers)" }
         }
         needsLayout = true
+    }
+
+    static func hasFooter(_ post: Post, insideThread: Bool) -> Bool {
+        post.failedTransactionID != nil || (!insideThread && post.threadCount > 0 && post.eventID != nil)
+    }
+
+    private func configureFooter(_ message: Post) {
+        let failed = message.failedTransactionID != nil
+        discard?.isHidden = !failed
+        guard Self.hasFooter(message, insideThread: insideThread) else { footer?.isHidden = true; return }
+        func link() -> MessageLink {
+            let button = MessageLink()
+            button.target = self
+            button.font = ChatType.font(13, weight: .medium)
+            addSubview(button)
+            return button
+        }
+        if footer == nil { footer = link() }
+        footer?.isHidden = false
+        footer?.action = failed ? #selector(retry) : #selector(openThread)
+        footer?.contentTintColor = NSColor(Ink.accent)
+        footer?.image = NSImage(systemSymbolName: failed ? "arrow.clockwise" : "bubble.left.and.bubble.right",
+                                accessibilityDescription: nil)
+        footer?.imagePosition = .imageLeft
+        let replies = message.threadCount == 1 ? "1 reply" : "\(message.threadCount) replies"
+        footer?.title = failed ? "  Retry sending" : "  \(replies) in thread"
+        if failed && discard == nil {
+            discard = link()
+            discard?.title = "Discard…"
+            discard?.contentTintColor = .systemRed
+            discard?.action = #selector(confirmDiscard)
+        }
     }
 
     func senderTint(_ sender: String) -> NSColor {
@@ -210,13 +251,19 @@ final class MessageCell: NSView {
         let x: CGFloat = 70
         more.frame = NSRect(x: bounds.width - 112, y: compact ? 0 : 12, width: 28, height: 24)
         reactButton.frame = NSRect(x: bounds.width - 80, y: compact ? 0 : 12, width: 28, height: 24)
+        let bottom = bounds.height - (footer?.isHidden == false ? 28 : 0)
+        footer?.frame = NSRect(x: 72, y: bottom - 4, width: min(212, max(80, bounds.width - 92)), height: 24)
+        if discard?.isHidden == false {
+            footer?.frame.size.width = 124
+            discard?.frame = NSRect(x: 204, y: bottom - 4, width: 80, height: 24)
+        }
         if let playback {
             let height = mediaHeight - 64
-            playback.frame = NSRect(x: 72, y: bounds.height - (reactions.isHidden ? 60 : 92) - height,
+            playback.frame = NSRect(x: 72, y: bottom - (reactions.isHidden ? 60 : 92) - height,
                                     width: min(400, max(80, bounds.width - 100)), height: height)
         }
-        media.layoutMedia(bottom: bounds.height - (reactions.isHidden ? 8 : 40), available: max(80, bounds.width - 100))
-        reactions.frame = NSRect(x: 72, y: bounds.height - 32, width: max(80, bounds.width - 100), height: 24)
+        media.layoutMedia(bottom: bottom - (reactions.isHidden ? 8 : 40), available: max(80, bounds.width - 100))
+        reactions.frame = NSRect(x: 72, y: bottom - 32, width: max(80, bounds.width - 100), height: 24)
         replyButton.frame = NSRect(x: bounds.width - 48, y: compact ? 0 : 12, width: 28, height: 24)
         let quoteWidth = min(bounds.width * 0.35, ceil(quotedAuthor.attributedTitle.size().width) + 2)
         quotedAuthor.frame = NSRect(x: 92, y: 15, width: quoteWidth, height: 20)
@@ -229,6 +276,6 @@ final class MessageCell: NSView {
         author.frame = NSRect(x: x + 2, y: 15 + offset, width: width, height: 24)
         time.frame = NSRect(x: x + width + 8, y: 20 + offset, width: max(0, bounds.width - x - width - 18), height: 20)
         let top: CGFloat = compact ? 0 : 39 + offset
-        body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92), height: max(20, bounds.height - top - mediaHeight - (reactions.isHidden ? 0 : 32)))
+        body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92), height: max(20, bottom - top - mediaHeight - (reactions.isHidden ? 0 : 32)))
     }
 }

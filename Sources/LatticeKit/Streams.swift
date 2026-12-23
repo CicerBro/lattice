@@ -21,9 +21,22 @@ private extension TimelineDiff {
     }
 }
 
-private extension RoomListEntriesUpdate {
-    func edit() async -> Edit<Channel> {
-        switch self {
+private struct RoomProjection {
+    // Room type is immutable. Cache only known values for this sync, since
+    // invitations and partial state can arrive before m.room.create.
+    private var voice = [String: Bool]()
+
+    private mutating func isVoice(_ room: Room) async -> Bool {
+        let id = room.id()
+        if let value = voice[id] { return value }
+        guard let value = await room.voiceChannelType() else { return false }
+        if voice.count >= 4096 { voice.removeAll(keepingCapacity: true) }
+        voice[id] = value
+        return value
+    }
+
+    mutating func edit(_ change: RoomListEntriesUpdate) async -> Edit<Channel> {
+        switch change {
         case .append(let values): .append(await project(values))
         case .reset(let values): .replace(await project(values))
         case .clear: .replace([])
@@ -37,38 +50,42 @@ private extension RoomListEntriesUpdate {
         case .truncate(let n): .trim(Int(n))
         }
     }
-}
 
-private func project(_ rooms: [Room]) async -> [Channel] {
-    var rows = [Channel]()
-    for room in rooms {
-        if Task.isCancelled { break }
-        rows.append(await project(room))
+    private mutating func project(_ rooms: [Room]) async -> [Channel] {
+        var rows = [Channel]()
+        for room in rooms {
+            if Task.isCancelled { break }
+            rows.append(await project(room))
+        }
+        return rows
     }
-    return rows
-}
 
-private func project(_ room: Room) async -> Channel {
-    guard let info = try? await room.roomInfo() else {
-        var row = Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
-        row.invited = room.membership() == .invited
-        row.isSpace = room.isSpace()
-        return row
+    private mutating func project(_ room: Room) async -> Channel {
+        guard let info = try? await room.roomInfo() else {
+            var row = Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
+            row.invited = room.membership() == .invited
+            row.isSpace = room.isSpace()
+            row.isVoice = await isVoice(room)
+            row.isDirect = await room.isDirect()
+            return row
+        }
+        var channel = Channel(info.id, info.displayName ?? info.rawName ?? info.id, info.topic ?? "", avatar: info.avatarUrl)
+        channel.invited = info.membership == .invited
+        channel.inviter = info.inviter?.userId
+        channel.isSpace = info.isSpace
+        channel.isVoice = await isVoice(room)
+        channel.isDirect = info.isDirect || info.isDm
+        if let permissions = info.powerLevels {
+            channel.canRename = permissions.canOwnUserSendState(stateEvent: .roomName)
+            channel.canSetTopic = permissions.canOwnUserSendState(stateEvent: .roomTopic)
+            channel.canInvite = permissions.canOwnUserInvite()
+        }
+        channel.favourite = info.isFavourite
+        channel.unread = info.numUnreadMessages
+        channel.mentions = info.numUnreadMentions
+        channel.markedUnread = info.isMarkedUnread
+        return channel
     }
-    var channel = Channel(info.id, info.displayName ?? info.rawName ?? info.id, info.topic ?? "", avatar: info.avatarUrl)
-    channel.invited = info.membership == .invited
-    channel.inviter = info.inviter?.userId
-    channel.isSpace = info.isSpace
-    if let permissions = info.powerLevels {
-        channel.canRename = permissions.canOwnUserSendState(stateEvent: .roomName)
-        channel.canSetTopic = permissions.canOwnUserSendState(stateEvent: .roomTopic)
-        channel.canInvite = permissions.canOwnUserInvite()
-    }
-    channel.favourite = info.isFavourite
-    channel.unread = info.numUnreadMessages
-    channel.mentions = info.numUnreadMentions
-    channel.markedUnread = info.isMarkedUnread
-    return channel
 }
 
 private func projectPost(_ item: TimelineItem, user: String) -> Post? {
@@ -115,8 +132,17 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     var eventID: String?
     if event.canBeRepliedTo, case .eventId(let id) = event.eventOrTransactionId { eventID = id }
     var post = Post(item.uniqueId().id, event.sender, name, body,
-                    Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status, eventID: eventID)
+                    Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status, eventID: eventID,
+                    previewMarkdown: false)
     post.missingSession = missing
+    if event.isOwn, case .transactionId(let id) = event.eventOrTransactionId {
+        post.pendingTransactionID = id
+        if case .sendingFailed(_, let recoverable) = event.localSendState {
+            post.failureIsRecoverable = recoverable
+        }
+    }
+    post.threadRoot = content.threadRoot
+    post.threadCount = Int(clamping: content.threadSummary?.numReplies() ?? 0)
     if case .eventId(let id) = event.eventOrTransactionId,
        case .message = content.kind { post.receiptID = id }
     if event.isOwn {
@@ -126,6 +152,7 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     if case .message(let message) = content.kind {
         if case .text = message.msgType { post.editable = event.isOwn && event.isEditable }
         post.edited = message.isEdited
+        post.formatting = MessageFormatting.matrix(body, html: message.msgType.formattedHTML)
         post.mentions = message.mentions?.userIds ?? []
         post.attachment = Attachment(message.msgType)
     }
@@ -162,13 +189,22 @@ private final class Events: TimelineListener {
 
 package final class Conversation: Sendable {
     let timeline: Timeline
+    package let threadRoot: String?
+    package let initiallyAtStart: Bool
     package let encrypted: Bool
     package let updates: AsyncStream<[Edit<Post?>]>
     private let handle: TaskHandle
 
-    fileprivate init(_ room: Room, user: String) async throws {
+    fileprivate init(_ room: Room, user: String, threadRoot: String?) async throws {
         encrypted = await room.isEncrypted()
-        timeline = try await room.timeline()
+        self.threadRoot = threadRoot
+        let focus = threadRoot.map { TimelineFocus.thread(rootEventId: $0) } ?? .live(hideThreadedEvents: true)
+        timeline = try await room.timelineWithConfiguration(configuration: TimelineConfiguration(
+            focus: focus, filter: .all, internalIdPrefix: nil, dateDividerMode: .daily,
+            trackReadReceipts: .allEvents, reportUtds: false))
+        // A newly focused thread can start empty, even when the root is cached
+        // on the main timeline. Fetch the first page before enabling replies.
+        initiallyAtStart = threadRoot == nil ? false : try await timeline.paginateBackwards(numEvents: 40)
         let (stream, sink) = AsyncStream<[Edit<Post?>]>.makeStream()
         updates = stream
         handle = await timeline.addListener(listener: Events(sink, user: user))
@@ -177,8 +213,7 @@ package final class Conversation: Sendable {
     deinit { handle.cancel() }
 
     package func send(_ text: String, replyingTo: String? = nil, mentioning users: [String] = []) async throws {
-        var message = messageEventContentFromMarkdown(md: text)
-        if !users.isEmpty { message = message.withMentions(mentions: Mentions(userIds: users, room: false)) }
+        let message = messageContent(text, mentioning: users)
         if let replyingTo {
             _ = try await timeline.sendReply(msg: message, eventId: replyingTo)
         } else {
@@ -191,6 +226,7 @@ package final class Conversation: Sendable {
     }
 
     package func read(through id: String, share: Bool) async throws {
+        guard threadRoot == nil else { return }
         try await timeline.sendReadReceipt(receiptType: share ? .read : .readPrivate, eventId: id)
         try await timeline.sendReadReceipt(receiptType: .fullyRead, eventId: id)
     }
@@ -264,11 +300,12 @@ package final class DirectorySync: Sendable {
         }
         signal.yield(())
         projections = Task {
+            var projection = RoomProjection()
             for await batch in batches {
                 var edits = [Edit<Channel>]()
                 for change in batch {
                     guard !Task.isCancelled else { return }
-                    edits.append(await change.edit())
+                    edits.append(await projection.edit(change))
                 }
                 if !Task.isCancelled { sink.yield(.list(edits)) }
             }
@@ -297,8 +334,8 @@ package final class DirectorySync: Sendable {
 
 package extension Account {
     func sync() async throws -> DirectorySync { try await DirectorySync(client) }
-    func open(_ id: String) async throws -> Conversation {
+    func open(_ id: String, threadRoot: String? = nil) async throws -> Conversation {
         guard let room = try client.getRoom(roomId: id) else { throw Problem.noRoom }
-        return try await Conversation(room, user: credentials.user)
+        return try await Conversation(room, user: credentials.user, threadRoot: threadRoot)
     }
 }

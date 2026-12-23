@@ -8,10 +8,27 @@
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.7.0</string>
+<key>CFBundleShortVersionString</key><string>0.10.0</string>
 <key>CFBundleVersion</key><string>__BUILD__</string>
+<key>SUFeedURL</key><string>https://github.com/CicerBro/lattice/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>jpl1OY5s5wICXoaOv5avyDNSRv1LqGihnjypNpyb+2o=</string>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SURequireFeedBundleIdentifier</key><true/>
+<key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
+<key>SUAllowsPackageUpdates</key><false/>
+<key>SUEnableAutomaticChecks</key><false/>
+<key>SUAllowsAutomaticUpdates</key><false/>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Lattice uses your microphone to share your voice in calls.</string>
+<key>NSCameraUsageDescription</key><string>Lattice uses your camera to share video in calls.</string>
+<key>UTExportedTypeDeclarations</key>
+<array><dict>
+    <key>UTTypeIdentifier</key><string>local.matrixmacos.lattice.sidebar-item</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeDescription</key><string>Lattice sidebar item</string>
+</dict></array>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

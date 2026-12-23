@@ -3,10 +3,17 @@
 set -euo pipefail
 cd "${0:A:h:h}"
 app="${LATTICE_APP_DIR:-$HOME/Applications}/Lattice.app"
+app="${app:a}"
 info="$app/Contents/Info.plist"
 plutil -lint "$info"
 [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == local.matrixmacos.Lattice ]]
 [[ -s "$app/Contents/Resources/MatrixRustSDK-LICENSE.txt" ]]
+[[ -s "$app/Contents/Resources/Sparkle-LICENSE.txt" ]]
+[[ -x "$app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate" ]]
+[[ -s "$app/Contents/Frameworks/libLatticeMedia.dylib" ]]
+[[ -s "$app/Contents/Frameworks/LiveKitWebRTC.framework/LiveKitWebRTC" ]]
+[[ -s "$app/Contents/Frameworks/RustLiveKitFFI.framework/RustLiveKitFFI" ]]
+otool -L "$app/Contents/MacOS/Lattice" | grep -F '@rpath/Sparkle.framework/' >/dev/null
 codesign --verify --strict --deep "$app"
 version=$(plutil -extract CFBundleShortVersionString raw "$info")
 build=$(plutil -extract CFBundleVersion raw "$info")

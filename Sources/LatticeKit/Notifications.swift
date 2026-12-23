@@ -4,6 +4,7 @@ import MatrixRustSDK
 package struct RoomAlert: Sendable {
     package let room: String
     package let event: String
+    package let thread: String?
     package let title: String
     package let mention: Bool
     package let noisy: Bool
@@ -23,9 +24,43 @@ final class Incoming: SyncNotificationListener {
     func onNotification(notification: NotificationItem, roomId: String) {
         guard case let .timeline(event) = notification.event,
               event.senderId() != user, event.timestamp() >= since else { return }
-        sink.yield(RoomAlert(room: roomId, event: event.eventId(), title: notification.roomInfo.displayName,
+        sink.yield(RoomAlert(room: roomId, event: event.eventId(), thread: event.threadRootEventId(),
+                             title: notification.roomInfo.displayName,
                              mention: notification.hasMention == true, noisy: notification.isNoisy == true))
     }
 
     deinit { sink.finish() }
+}
+
+/// Matrix push rules apply to the entire account. Local alert settings may narrow them.
+package enum RoomAlerts: String, CaseIterable, Sendable {
+    case inherit = "Matrix default"
+    case all = "All messages"
+    case mentions = "Mentions and keywords"
+    case muted = "Mute"
+}
+
+package extension Account {
+    func roomAlerts(_ room: String) async throws -> RoomAlerts {
+        let settings = await client.getNotificationSettings()
+        return switch try await settings.getUserDefinedRoomNotificationMode(roomId: room) {
+        case nil: .inherit
+        case .allMessages: .all
+        case .mentionsAndKeywordsOnly: .mentions
+        case .mute: .muted
+        }
+    }
+
+    func setRoomAlerts(_ mode: RoomAlerts, for room: String) async throws {
+        let settings = await client.getNotificationSettings()
+        let rule: RoomNotificationMode
+        switch mode {
+        case .inherit:
+            return try await settings.restoreDefaultRoomNotificationMode(roomId: room)
+        case .all: rule = .allMessages
+        case .mentions: rule = .mentionsAndKeywordsOnly
+        case .muted: rule = .mute
+        }
+        try await settings.setRoomNotificationMode(roomId: room, mode: rule)
+    }
 }

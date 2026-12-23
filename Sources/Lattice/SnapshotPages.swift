@@ -2,12 +2,77 @@ import AppKit
 import SwiftUI
 import LatticeKit
 
+// Sheet fixtures sit inside a full-size window. Don't apply its title-bar inset to a popover.
+private func snapshotHost<Content: View>(rootView: Content) -> NSHostingView<Content> {
+    let host = NSHostingView(rootView: rootView)
+    host.safeAreaRegions = []
+    return host
+}
+
 func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window: NSWindow, content: NSView) async {
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "nested", "details", "hub", "invites", "find", "edit", "attachment", "comparison", "history", "playback", "settings", "account", "activity", "shortcuts"] {
+        for page in ["login", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
+            if page == "folders" {
+                chat.folders.move("photo", onto: "music", in: "spaces")
+                chat.folders.move("development", onto: "design", in: "channels/studio")
+                for folder in chat.folders.folders {
+                    chat.folders.rename(folder.id, to: folder.scope == "spaces" ? "Clubs" : "Projects")
+                }
+            }
+            if page == "collapsed" {
+                for folder in chat.folders.folders { chat.folders.toggle(folder.id) }
+            }
+            if page == "switcher" {
+                chat.folders = SidebarFolders()
+                surface = snapshotHost(rootView: RoomSwitcher(chat: chat))
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
+            if page == "threads", let room = chat.current {
+                surface = snapshotHost(rootView: ThreadBrowser(chat: chat, room: room)
+                    .background(Color(nsColor: .windowBackgroundColor)))
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
+            if page == "thread" {
+                guard let root = chat.posts.first(where: { $0.threadCount > 0 }) else { exit(60) }
+                chat.drafts["general"] = "Draft in the room"
+                chat.openThread(root)
+                guard chat.threadRoot == root.eventID, chat.drafts[chat.draftKey("general")] == nil else { exit(61) }
+            }
+            if page == "members" {
+                chat.closeThread()
+                guard chat.threadRoot == nil, chat.drafts["general"] == "Draft in the room" else { exit(62) }
+                chat.drafts["general"] = nil
+                chat.select("design")
+                guard chat.members.people.count == 4, chat.members.typists == ["@jules:studio.local"] else { exit(70) }
+                chat.showingMembers = true
+            }
+            if page == "channels", let space = chat.space {
+                let form = VoiceRoomSheet(chat: chat, space: space)
+                surface = snapshotHost(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
+            if page == "voice" {
+                chat.showingMembers = false
+                chat.select("studio-lounge")
+                guard chat.current?.isVoice == true else { exit(64) }
+            }
+            if page == "joined", let current = chat.current {
+                chat.voice.join(current, in: chat, video: false)
+            }
+            if page == "direct" {
+                await chat.voice.leave()
+                chat.showingMembers = false
+                chat.chooseSpace(nil)
+                chat.select("mira-direct")
+                guard chat.current?.isDirect == true, chat.members.people.count == 2,
+                      chat.members.typists.isEmpty else { exit(63) }
+            }
             if page == "nested" {
                 chat.chooseSpace("lab")
                 guard chat.filtered.count == 2, chat.graph.parents(of: "lab").first?.id == "studio" else { exit(46) }
@@ -15,13 +80,13 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
             if page == "details" { chat.chooseSpace("studio"); chat.select("general") }
             if page == "details", let room = chat.current {
                 let form = RoomDetails(chat: chat, room: room)
-                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
+                surface = snapshotHost(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
                 surface.frame.size = surface.fittingSize
                 content.addSubview(surface)
             }
-            if page == "hub" || page == "invites" {
-                let form = RoomHub(chat: chat, initial: page == "hub" ? .direct : .invites)
-                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
+            if ["hub", "invites", "discover"].contains(page) {
+                let form = RoomHub(chat: chat, initial: page == "hub" ? .direct : (page == "discover" ? .discover : .invites))
+                surface = snapshotHost(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
                 surface.frame.size = surface.fittingSize
                 content.addSubview(surface)
             }
@@ -31,7 +96,13 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
             } else { chat.find = nil }
             if page == "edit", let post = chat.posts.last {
                 let form = MessageChangeSheet(chat: chat, change: MessageChange(post: post, deleting: false))
-                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
+                surface = snapshotHost(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
+            if page == "emoji" {
+                let picker = EmojiPicker(reactions: chat.posts.first { !$0.reactions.isEmpty }?.reactions ?? []) { _ in }
+                surface = snapshotHost(rootView: picker.background(Ink.box))
                 surface.frame.size = surface.fittingSize
                 content.addSubview(surface)
             }
@@ -40,10 +111,17 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 guard (try? Data("Green hills".utf8).write(to: draft)) != nil else { exit(29) }
                 chat.files["general"] = draft
             }
+            if page == "viewer" {
+                let photo = URL(filePath: "/System/Library/Desktop Pictures/Sonoma.heic")
+                let viewer = ImageViewer(chat: chat, file: Attachment(local: photo))
+                surface = snapshotHost(rootView: viewer.frame(width: 800, height: 520))
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
             if page == "comparison" {
                 let sample = VerificationPanel(model: chat.verification,
                     phase: .comparing(["🐈", "🌵", "🚀", "🎸", "☂️", "🍎", "🚲"]), canRequest: false)
-                surface = NSHostingView(rootView: sample.padding(20).frame(width: 496, height: 224)
+                surface = snapshotHost(rootView: sample.padding(20).frame(width: 496, height: 224)
                     .background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, dark ? .dark : .light))
                 surface.frame = NSRect(x: 0, y: 0, width: 496, height: 224)
                 window.contentView?.addSubview(surface)
@@ -62,7 +140,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
             if page == "settings" {
                 chat.files["general"] = nil
                 surface = await settingsWindow(window, open: true)
-            } else if page == "account" || page == "activity" || page == "shortcuts" {
+            } else if page == "account" || page == "activity" || page == "updates" || page == "shortcuts" {
                 surface = await settingsWindow(window, open: false)
             }
             if page == "rooms" { chat.demo() }
@@ -84,7 +162,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 exit(33)
             }
             capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
-            if ["edit", "comparison", "details", "hub", "invites"].contains(page) { surface.removeFromSuperview() }
+            if ["edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover"].contains(page) { surface.removeFromSuperview() }
             if page == "playback" {
                 let player = content.find(NSTableView.self).flatMap { ($0.view(atColumn: 0, row: 2, makeIfNecessary: false) as? MessageCell)?.playback }
                 guard player?.player != nil else { exit(55) }

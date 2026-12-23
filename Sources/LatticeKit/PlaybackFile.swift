@@ -18,6 +18,11 @@ package extension Attachment {
 
     func playback(account: Account?) async throws -> PlaybackFile {
         guard playable else { throw CocoaError(.fileReadUnsupportedScheme) }
+        return try await mediaFile(account: account)
+    }
+
+    internal func mediaFile(account: Account?) async throws -> PlaybackFile {
+        try Task.checkCancellation()
         switch source {
         case .local(let url):
             guard url.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
