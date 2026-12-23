@@ -34,6 +34,10 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     window.center()
     NSApp.activate()
     window.makeKeyAndOrderFront(nil)
+    if CommandLine.arguments.contains("--image-check") {
+        await checkImageQueue()
+        exit(0)
+    }
     if CommandLine.arguments.contains("--sync-benchmark") {
         await syncedBenchmark(chat, content, preferences)
         exit(0)

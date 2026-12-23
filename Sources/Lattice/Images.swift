@@ -7,6 +7,21 @@ final class Pictures {
     private let cache = NSCache<NSString, NSImage>()
     private var pending = [String: Task<NSImage?, Never>]()
 
+    // Keep requests waiting for a slot cancellable by their row. Share work
+    // already in flight and give the oldest waiting row the next slot.
+    private var slots = 4
+    private var waiting = [CheckedContinuation<Void, Never>]()
+
+    private func acquire() async {
+        if slots > 0 { slots -= 1 }
+        else { await withCheckedContinuation { waiting.append($0) } }
+    }
+
+    private func release() {
+        if waiting.isEmpty { slots += 1 }
+        else { waiting.removeFirst().resume() }
+    }
+
     init(_ account: Account? = nil) {
         self.account = account
         cache.totalCostLimit = 32 * 1024 * 1024
@@ -14,6 +29,12 @@ final class Pictures {
     }
 
     func image(_ key: String, load: @escaping @Sendable () async throws -> CGImage?) async -> NSImage? {
+        if let value = cache.object(forKey: key as NSString) { return value }
+        if let request = pending[key] { return await request.value }
+        guard !Task.isCancelled else { return nil }
+        await acquire()
+        defer { release() }
+        guard !Task.isCancelled else { return nil }
         if let value = cache.object(forKey: key as NSString) { return value }
         if let request = pending[key] { return await request.value }
         let request = Task<NSImage?, Never> {
