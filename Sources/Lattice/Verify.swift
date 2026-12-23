@@ -231,6 +231,15 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
         }
     }
     print("PASS scroll anchor on three history pages")
+    guard let driver = table.delegate as? MessageList.Driver else { exit(43) }
+    var heights = [Double]()
+    var total: CGFloat = 0
+    for _ in 0..<5 {
+        let start = CACurrentMediaTime()
+        for row in 1..<table.numberOfRows { total += driver.tableView(table, heightOfRow: row) }
+        heights.append((CACurrentMediaTime() - start) * 1000)
+    }
+    print("Height pass median ms", heights.sorted()[2], "checksum", total)
     var samples = [Double]()
     for row in stride(from: 10, through: 1000, by: 5) {
         let now = CACurrentMediaTime()

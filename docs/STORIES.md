@@ -111,8 +111,53 @@ UX: Opt into macOS notifications for new messages or mentions. Open the correct 
 - [manual] Allow notifications in macOS, send a mention from another client and click its banner.
 Status: done
 
-## Proposed milestones
+# Milestone 5
 
-5. Message editing, deletion, search and persistent favourites.
-6. Invitations, direct chat creation, room management and nested Space navigation.
-7. Inline audio and video, media controls, OAuth sign-in and release preparation.
+### S-20 Timeline performance
+UX: Switch rooms and page through history with less repeated layout work.
+- [self] Measure five height passes through 1,135 rows and compare live switches.
+Status: done
+
+### S-21 Message editing and removal
+UX: Open the actions menu on your own sent messages to edit text or confirm removal.
+- [self] Observe the updated text and redaction on a second device.
+Status: doing
+
+### S-22 Search
+UX: Press ⌘F to find messages in a conversation, navigate matches and load older pages.
+- [self] Check case-insensitive search and selection in existing history.
+Status: todo
+
+### S-23 Persistent favourites
+UX: Star rooms and see that choice on the next Matrix sync.
+- [self] Verify the Matrix favourite flag after reopening the account.
+Status: todo
+
+# Milestone 6
+
+### S-24 Invitations and conversations
+UX: Use the plus button to accept or decline invitations, start encrypted direct chats and create or join rooms.
+- [self] Test membership, invitation responses and direct room reuse on loopback.
+Status: todo
+
+### S-25 Room management
+UX: Use room details to rename a room, change its topic, invite someone or confirm leaving.
+- [self] Check metadata and membership changes on the server.
+Status: todo
+
+### S-26 Nested Spaces
+UX: Navigate children from a parent Space, return to its parent and see only relevant rooms.
+- [self] Check the parent and child filters on a nested hierarchy.
+Status: todo
+
+# Milestone 7
+
+### S-27 Inline playback
+UX: Start audio and video inside a message, use native controls, and release playback resources on room change.
+- [self] Play local media and check an encrypted transfer.
+Status: todo
+
+### S-28 Release preparation
+UX: Provide a versioned signed build with repeatable verification and packaging.
+- [self] Check the installed bundle, distribution archive, snapshots and performance.
+Status: todo

@@ -70,6 +70,8 @@ struct MessageList: NSViewRepresentable {
         var user = ""
         var reply: ((Quote) -> Void)?
         var jump = -1
+        private var textHeights = [String: (body: String, height: CGFloat)]()
+        private var measuredWidth: CGFloat = 0
         let button = NSButton(title: "Load older messages", target: nil, action: nil)
         private lazy var historyHeader: NSView = {
             let wrapper = NSView()
@@ -96,6 +98,7 @@ struct MessageList: NSViewRepresentable {
             button.title = model.end ? "Start of conversation" : model.loading ? "Loading…" : "Load older messages"
             let force = model.jump != jump
             jump = model.jump
+            if force || model.posts.isEmpty { textHeights.removeAll(keepingCapacity: false) }
             let visible = table.visibleRect
             let follow = force || posts.isEmpty || table.bounds.height - visible.maxY < 28
             let row = max(1, table.rows(in: visible).location)
@@ -155,11 +158,26 @@ struct MessageList: NSViewRepresentable {
             guard row > 0, row <= posts.count else { return 48 }
             if posts[row-1].readMarker { return 20 }
             let width = max(80, table.tableColumns[0].width - 100)
-            let rect = (posts[row-1].text as NSString).boundingRect(
-                with: NSSize(width: width, height: .greatestFiniteMagnitude),
-                options: [.usesLineFragmentOrigin, .usesFontLeading],
-                attributes: [.font: ChatType.body])
-            return max(20, ceil(rect.height)) + (grouped(row-1) ? 5 : posts[row-1].quote == nil ? 50 : 74)
+            let post = posts[row-1]
+            if measuredWidth != width {
+                textHeights.removeAll(keepingCapacity: true)
+                measuredWidth = width
+            }
+            // Prepending history changes row numbers. Only cache the text measurement.
+            let height: CGFloat
+            if let cached = textHeights[post.id], cached.body == post.text {
+                height = cached.height
+            } else {
+                let rect = (post.text as NSString).boundingRect(
+                    with: NSSize(width: width, height: .greatestFiniteMagnitude),
+                    options: [.usesLineFragmentOrigin, .usesFontLeading],
+                    attributes: [.font: ChatType.body])
+                height = max(20, ceil(rect.height))
+                if textHeights.count < 4096 || textHeights[post.id] != nil {
+                    textHeights[post.id] = (post.text, height)
+                }
+            }
+            return height + (grouped(row-1) ? 5 : posts[row-1].quote == nil ? 50 : 74)
                 + (posts[row-1].attachment?.rowHeight ?? 0)
                 + (posts[row-1].reactions.isEmpty ? 0 : 32)
         }
