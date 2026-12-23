@@ -303,6 +303,14 @@ import LatticeKit
         notice = nil
         connection = "Local preview"
         rooms = Sample.rooms
+        for i in rooms.indices {
+            switch rooms[i].id {
+            case "announcements": rooms[i].unread = 4
+            case "development": rooms[i].unread = 12; rooms[i].mentions = 2
+            case "music": rooms[i].unread = 3
+            default: break
+            }
+        }
         spaces = [
             Community("studio", "Studio", ["general", "announcements", "design", "development", "feedback", "photography"]),
             Community("lab", "Lab", ["development", "feedback"]),

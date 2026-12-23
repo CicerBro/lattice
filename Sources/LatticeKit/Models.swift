@@ -2,6 +2,10 @@ import Foundation
 
 package struct Channel: Identifiable, Equatable, Sendable {
     package let id, title, topic: String
+    package var unread: UInt64 = 0
+    package var mentions: UInt64 = 0
+    package var markedUnread = false
+    package var hasUnread: Bool { markedUnread || unread > 0 || mentions > 0 }
     package var avatar: String?
     package init(_ id: String, _ title: String, _ topic: String = "", avatar: String? = nil) {
         self.avatar = avatar

@@ -271,12 +271,15 @@ private struct RoomButton: View {
                 Text(room.title).lineLimit(1)
                 Spacer(minLength: 0)
                 if pinned { Image(systemName: "star.fill").font(.caption).foregroundStyle(Ink.accent) }
+                if room.mentions > 0 { UnreadBadge(count: room.mentions, mention: true) }
+                else if room.unread > 0 { UnreadBadge(count: room.unread) }
             }
-            .font(.system(size: 16, weight: selected ? .medium : .regular, design: .rounded))
-            .foregroundStyle(selected || hover ? Color.primary : Ink.inactiveRoom)
+            .font(.system(size: 16, weight: room.hasUnread ? .semibold : selected ? .medium : .regular, design: .rounded))
+            .foregroundStyle(selected || hover || room.hasUnread ? Color.primary : Ink.inactiveRoom)
             .padding(.horizontal, 8).frame(height: 32)
             .background(selected ? Ink.selected : hover ? Ink.box : .clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
-        }.pointerStyle(.link).onHover { hover = $0 }.help(room.title)
+        }.pointerStyle(.link).onHover { hover = $0 }
+            .help(room.hasUnread ? "\(room.title) · \(room.unread) unread · \(room.mentions) mentions" : room.title)
     }
 }

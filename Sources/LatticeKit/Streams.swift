@@ -22,25 +22,41 @@ private extension TimelineDiff {
 }
 
 private extension RoomListEntriesUpdate {
-    func edit() -> Edit<Channel> {
+    func edit() async -> Edit<Channel> {
         switch self {
-        case .append(let values): .append(values.map(project))
-        case .reset(let values): .replace(values.map(project))
+        case .append(let values): .append(await project(values))
+        case .reset(let values): .replace(await project(values))
         case .clear: .replace([])
-        case .pushFront(let value): .insert(0, project(value))
-        case .pushBack(let value): .append([project(value)])
+        case .pushFront(let value): .insert(0, await project(value))
+        case .pushBack(let value): .append([await project(value)])
         case .popFront: .remove(0)
         case .popBack: .pop
-        case let .insert(i, value): .insert(Int(i), project(value))
-        case let .set(i, value): .set(Int(i), project(value))
+        case let .insert(i, value): .insert(Int(i), await project(value))
+        case let .set(i, value): .set(Int(i), await project(value))
         case .remove(let i): .remove(Int(i))
         case .truncate(let n): .trim(Int(n))
         }
     }
 }
 
-private func project(_ room: Room) -> Channel {
-    Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
+private func project(_ rooms: [Room]) async -> [Channel] {
+    var rows = [Channel]()
+    for room in rooms {
+        if Task.isCancelled { break }
+        rows.append(await project(room))
+    }
+    return rows
+}
+
+private func project(_ room: Room) async -> Channel {
+    guard let info = try? await room.roomInfo() else {
+        return Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
+    }
+    var channel = Channel(info.id, info.displayName ?? info.rawName ?? info.id, info.topic ?? "", avatar: info.avatarUrl)
+    channel.unread = info.numUnreadMessages
+    channel.mentions = info.numUnreadMentions
+    channel.markedUnread = info.isMarkedUnread
+    return channel
 }
 
 private func projectPost(_ item: TimelineItem, user: String) -> Post? {
@@ -141,8 +157,9 @@ package final class Conversation: Sendable {
 
     deinit { handle.cancel() }
 
-    package func send(_ text: String, replyingTo: String? = nil) async throws {
-        let message = messageEventContentFromMarkdown(md: text)
+    package func send(_ text: String, replyingTo: String? = nil, mentioning users: [String] = []) async throws {
+        var message = messageEventContentFromMarkdown(md: text)
+        if !users.isEmpty { message = message.withMentions(mentions: Mentions(userIds: users, room: false)) }
         if let replyingTo {
             _ = try await timeline.sendReply(msg: message, eventId: replyingTo)
         } else {
@@ -211,12 +228,16 @@ package enum SyncChange: Sendable {
 
 private final class Rooms: SpaceServiceSpaceFiltersListener, RoomListEntriesListener, SyncServiceStateObserver {
     let sink: AsyncStream<SyncChange>.Continuation
-    init(_ sink: AsyncStream<SyncChange>.Continuation) { self.sink = sink }
+    let changes: AsyncStream<[RoomListEntriesUpdate]>.Continuation
+    init(_ sink: AsyncStream<SyncChange>.Continuation, _ changes: AsyncStream<[RoomListEntriesUpdate]>.Continuation) {
+        self.sink = sink
+        self.changes = changes
+    }
     func onUpdate(filterUpdates: [SpaceFilterUpdate]) {
         sink.yield(.spaces(filterUpdates.map { $0.edit() }))
     }
     func onUpdate(roomEntriesUpdate: [RoomListEntriesUpdate]) {
-        sink.yield(.list(roomEntriesUpdate.map { $0.edit() }))
+        changes.yield(roomEntriesUpdate)
     }
     func onUpdate(state: SyncServiceState) {
         switch state {
@@ -234,12 +255,15 @@ package final class DirectorySync: Sendable {
     private let state: TaskHandle
     private let spaces: SpaceService
     private let spaceTask: TaskHandle
+    private let projections: Task<Void, Never>
     package let updates: AsyncStream<SyncChange>
 
     fileprivate init(_ client: Client) async throws {
         let (stream, sink) = AsyncStream<SyncChange>.makeStream()
         updates = stream
-        let listener = Rooms(sink)
+        // Preserve indexed diff order while reading the SDK's async room summaries.
+        let (batches, changes) = AsyncStream<[RoomListEntriesUpdate]>.makeStream()
+        let listener = Rooms(sink, changes)
         service = try await client.syncService().withOfflineMode().withRoomListTimelineLimit(limit: 1).finish()
         state = service.state(listener: listener)
         let rooms = try await service.roomListService().allRooms()
@@ -247,10 +271,21 @@ package final class DirectorySync: Sendable {
         _ = result.controller().setFilter(kind: .all(filters: [.joined, .nonSpace]))
         spaces = await client.spaceService()
         spaceTask = await spaces.subscribeToSpaceFilters(listener: listener)
+        projections = Task {
+            for await batch in batches {
+                var edits = [Edit<Channel>]()
+                for change in batch {
+                    guard !Task.isCancelled else { return }
+                    edits.append(await change.edit())
+                }
+                if !Task.isCancelled { sink.yield(.list(edits)) }
+            }
+        }
         await service.start()
     }
 
     deinit {
+        projections.cancel()
         spaceTask.cancel()
         state.cancel()
         result.entriesStream().cancel()

@@ -97,11 +97,12 @@ Status: done
 
 ### S-17 Unread counts and mentions
 UX: Identify unread rooms and mentions in the room list and Spaces.
-Status: doing
+- [self] Receive a mention in an encrypted test room and check both counts.
+Status: done
 
 ### S-18 Read receipts
 UX: Mark the visible end of a conversation read and offer control over public read receipts.
-Status: todo
+Status: doing
 
 ### S-19 Notifications
 UX: Opt into macOS notifications for new messages or mentions. Open the correct room from a notification.

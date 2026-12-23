@@ -19,7 +19,8 @@ for input in ["", "http://example.org", "https://a@b", "https://a#b", "file:///t
 }
 require(try serverURL(" matrix.org ") == "https://matrix.org", "HTTPS by default")
 
-func waitForRoom(_ sync: DirectorySync, id: String) async {
+@discardableResult
+func waitForRoom(_ sync: DirectorySync, id: String) async -> [Channel] {
     var channels = [Channel]()
     var spaces = [Community]()
     for await change in sync.updates {
@@ -35,9 +36,10 @@ func waitForRoom(_ sync: DirectorySync, id: String) async {
                 require(!spaces.contains { $0.members.contains(ProcessInfo.processInfo.environment["TEST_ROOM"]!) },
                         "Space includes history and excludes private")
             }
-            return
+            return channels
         }
     }
+    return channels
 }
 
 func loginAndClose(server: String, password: String, root: URL) async throws -> Data {
@@ -66,7 +68,7 @@ func verify() async throws {
     let first = try await a.sync()
     let second = try await b.sync()
     await waitForRoom(first, id: history)
-    await waitForRoom(second, id: room)
+    var inbox = await waitForRoom(second, id: room)
     print("PASS Keychain session restore and room sync")
     try await first.subscribe(history)
     let archive = try await a.open(history)
@@ -88,7 +90,7 @@ func verify() async throws {
     let reader = try await b.open(room)
     require(writer.encrypted && reader.encrypted, "encrypted room")
     let text = UUID().uuidString
-    try await writer.send(text)
+    try await writer.send(text, mentioning: [b.credentials.user])
     var messages = [Post?]()
     for await edits in reader.updates {
         messages.apply(edits)
@@ -98,6 +100,14 @@ func verify() async throws {
     guard let target = messages.compactMap({ $0 }).first(where: { $0.text == text })?.eventID else {
         throw Problem.noRoom
     }
+    for await change in second.updates {
+        guard case let .list(diff) = change else { continue }
+        inbox.apply(diff)
+        if let updated = inbox.first(where: { $0.id == room }) {
+            if updated.unread > 0 && updated.mentions > 0 { break }
+        }
+    }
+    require(inbox.contains { $0.id == room && $0.unread > 0 && $0.mentions > 0 }, "encrypted unread and mention counts")
     let reply = UUID().uuidString
     try await reader.send(reply, replyingTo: target)
     var echoed = [Post?]()

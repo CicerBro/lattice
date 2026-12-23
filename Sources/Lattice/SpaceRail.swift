@@ -17,6 +17,9 @@ struct SpaceRail: View {
                                title: space.title, size: 40, round: false)
                     }
                     .pointerStyle(.link)
+                    .overlay(alignment: .bottomTrailing) {
+                        SpaceActivity(space: space, rooms: chat.rooms).allowsHitTesting(false)
+                    }
                     .indicator(chat.spaceID == space.id)
                     .help(space.title).accessibilityLabel(space.title)
                     .accessibilityAddTraits(chat.spaceID == space.id ? .isSelected : [])
