@@ -50,6 +50,8 @@ package struct Post: Identifiable, Equatable, Sendable {
     package var reactions = [EmojiCount]()
     package var mentions: [String] = []
     package var readMarker = false
+    package var receiptID: String?
+    package var readers = 0
     package var missingSession: String?
     package var needsKeys: Bool { missingSession != nil }
     package var reference: Quote? { eventID.map { Quote($0, sender, name, text, avatar: avatar) } }

@@ -25,6 +25,7 @@ import LatticeKit
             }
         }
     }
+    @ObservationIgnored var lastReceipt = [String: String]()
     var posts = [Post]()
     var replies = [String: Quote]()
     var files = [String: URL]()
@@ -169,6 +170,7 @@ import LatticeKit
         posts = []
         selected = nil
         history = [:]
+        lastReceipt = [:]
         uploads.values.forEach { $0.cancel() }
         files = [:]
         uploads = [:]

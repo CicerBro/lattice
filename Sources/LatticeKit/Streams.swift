@@ -105,6 +105,11 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     var post = Post(item.uniqueId().id, event.sender, name, body,
                     Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status, eventID: eventID)
     post.missingSession = missing
+    if case .eventId(let id) = event.eventOrTransactionId,
+       case .message = content.kind { post.receiptID = id }
+    if event.isOwn {
+        post.readers = event.readReceipts.count - (event.readReceipts[user] == nil ? 0 : 1)
+    }
     if case .ready(_, _, let url, _, _) = event.senderProfile { post.avatar = url }
     if case .message(let message) = content.kind {
         post.mentions = message.mentions?.userIds ?? []
@@ -169,6 +174,11 @@ package final class Conversation: Sendable {
 
     package func react(_ event: String, key: String) async throws {
         _ = try await timeline.toggleReaction(itemId: .eventId(eventId: event), key: key)
+    }
+
+    package func read(through id: String, share: Bool) async throws {
+        try await timeline.sendReadReceipt(receiptType: share ? .read : .readPrivate, eventId: id)
+        try await timeline.sendReadReceipt(receiptType: .fullyRead, eventId: id)
     }
 
     package func retryDecryption(_ posts: [Post]) {

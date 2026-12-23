@@ -224,7 +224,9 @@ struct Workspace: View {
                         .help("Try the available keys again")
                 }.padding(12).background(Ink.box)
             }
-            MessageList(download: chat.download, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
+            MessageList(unread: room.hasUnread, read: { event in
+                chat.read(event, in: room.id, share: preferences.publicReceipts)
+            }, download: chat.download, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
                 chat.replies[room.id] = quote
             }, posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {
                 Task { await chat.older() }

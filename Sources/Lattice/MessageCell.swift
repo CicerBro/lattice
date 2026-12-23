@@ -148,6 +148,7 @@ final class MessageCell: NSView {
                              pictures: pictures, tint: tint)
             time.stringValue = message.date.formatted(date: Calendar.current.isDateInToday(message.date) ? .omitted : .abbreviated,
                                                        time: .shortened) + (message.status.map { "  ·  " + $0 } ?? "")
+            if message.readers > 0 { time.stringValue += "  ·  Read by \(message.readers)" }
         }
         needsLayout = true
     }

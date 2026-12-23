@@ -56,7 +56,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     let suite = "local.Lattice.test." + UUID().uuidString
     guard let store = UserDefaults(suiteName: suite) else { exit(36) }
     let test = Preferences(store: store)
-    guard test.theme == .dark, test.showRoomAvatars, test.showTopics else { exit(21) }
+    guard test.theme == .dark, !test.publicReceipts, test.showRoomAvatars, test.showTopics else { exit(21) }
     test.theme = .light
     test.showRoomAvatars = false
     test.showTopics = false
@@ -66,8 +66,8 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "attachment", "comparison", "history", "settings", "account", "shortcuts"] {
-            preferences.pane = page == "account" ? .account : page == "shortcuts" ? .shortcuts : .appearance
+        for page in ["login", "rooms", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
+            preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
             if page == "attachment" {
                 let draft = URL(filePath: dir).appending(path: "Cover notes.txt")
@@ -90,7 +90,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
             if page == "settings" {
                 chat.files["general"] = nil
                 surface = await settingsWindow(window, open: true)
-            } else if page == "account" || page == "shortcuts" {
+            } else if page == "account" || page == "activity" || page == "shortcuts" {
                 surface = await settingsWindow(window, open: false)
             }
             if page == "rooms" { chat.demo() }

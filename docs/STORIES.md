@@ -102,11 +102,12 @@ Status: done
 
 ### S-18 Read receipts
 UX: Mark the visible end of a conversation read and offer control over public read receipts.
-Status: doing
+- [self] Verify private receipts clear both counts and a public receipt appears on the sender’s timeline.
+Status: done
 
 ### S-19 Notifications
 UX: Opt into macOS notifications for new messages or mentions. Open the correct room from a notification.
-Status: todo
+Status: doing
 
 ## Proposed milestones
 

@@ -16,6 +16,8 @@ private final class TimelineScrollView: NSScrollView {
 }
 
 struct MessageList: NSViewRepresentable {
+    let unread: Bool
+    let read: (String) -> Void
     let download: (Attachment) -> Void
     let react: (String, String) -> Void
     let pictures: Pictures
@@ -48,15 +50,19 @@ struct MessageList: NSViewRepresentable {
         table.delegate = context.coordinator
         table.dataSource = context.coordinator
         scroll.documentView = table
+        context.coordinator.position.observe(table, clip: scroll.contentView)
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let table = scroll.documentView as? NSTableView else { return }
         context.coordinator.update(self, table)
+        let candidate = unread ? posts.last(where: { !$0.readMarker })?.receiptID : nil
+        context.coordinator.position.update(candidate, report: read)
     }
 
     final class Driver: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+        let position = ReadingPosition()
         var posts = [Post]()
         var download: ((Attachment) -> Void)?
         var react: ((String, String) -> Void)?
@@ -135,7 +141,7 @@ struct MessageList: NSViewRepresentable {
         func numberOfRows(in tableView: NSTableView) -> Int { posts.count + 1 }
 
         func grouped(_ i: Int) -> Bool {
-            guard i > 0, posts[i].quote == nil, !posts[i].readMarker, posts[i].sender == posts[i-1].sender,
+            guard i > 0, posts[i].readers == 0, posts[i].quote == nil, !posts[i].readMarker, posts[i].sender == posts[i-1].sender,
                   posts[i].status == nil, posts[i-1].status == nil else { return false }
             return abs(posts[i].date.timeIntervalSince(posts[i-1].date)) < 300
         }

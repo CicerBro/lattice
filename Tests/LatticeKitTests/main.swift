@@ -108,6 +108,13 @@ func verify() async throws {
         }
     }
     require(inbox.contains { $0.id == room && $0.unread > 0 && $0.mentions > 0 }, "encrypted unread and mention counts")
+    try await reader.read(through: target, share: false)
+    for await change in second.updates {
+        guard case let .list(diff) = change else { continue }
+        inbox.apply(diff)
+        if inbox.contains(where: { $0.id == room && !$0.hasUnread }) { break }
+    }
+    require(inbox.contains { $0.id == room && !$0.hasUnread }, "private receipt clears unread and mentions")
     let reply = UUID().uuidString
     try await reader.send(reply, replyingTo: target)
     var echoed = [Post?]()
@@ -149,6 +156,13 @@ func verify() async throws {
             break
         }
     }
+    guard let last = messages.compactMap({ $0?.receiptID }).last else { throw Problem.noRoom }
+    try await reader.read(through: last, share: true)
+    for await edits in writer.updates {
+        echoed.apply(edits)
+        if echoed.contains(where: { $0?.receiptID == last && $0?.readers == 1 }) { break }
+    }
+    require(echoed.contains { $0?.receiptID == last && $0?.readers == 1 }, "remote public read receipt")
     let security = await b.security()
     require(security.canSetUp, "new account can set up recovery")
     let recoveryKey = try await b.setUpRecovery()

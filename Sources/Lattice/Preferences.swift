@@ -17,6 +17,9 @@ enum Theme: String, CaseIterable {
     var showRoomAvatars: Bool {
         didSet { defaults?.set(showRoomAvatars, forKey: "showRoomAvatars") }
     }
+    var publicReceipts: Bool {
+        didSet { defaults?.set(publicReceipts, forKey: "publicReceipts") }
+    }
     var showTopics: Bool {
         didSet { defaults?.set(showTopics, forKey: "showTopics") }
     }
@@ -28,6 +31,7 @@ enum Theme: String, CaseIterable {
     }
 
     init(store: UserDefaults? = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil ? .standard : nil) {
+        publicReceipts = store?.bool(forKey: "publicReceipts") ?? false
         showRoomAvatars = store?.object(forKey: "showRoomAvatars") as? Bool ?? true
         showTopics = store?.object(forKey: "showTopics") as? Bool ?? true
         defaults = store
@@ -36,12 +40,13 @@ enum Theme: String, CaseIterable {
 }
 
 enum SettingsPane: String, CaseIterable {
-    case account = "Account", appearance = "Appearance", shortcuts = "Shortcuts"
+    case account = "Account", appearance = "Appearance", activity = "Activity", shortcuts = "Shortcuts"
 
     var icon: String {
         switch self {
         case .account: "person.crop.circle.fill"
         case .appearance: "circle.lefthalf.filled"
+        case .activity: "bell.fill"
         case .shortcuts: "keyboard"
         }
     }
@@ -137,6 +142,13 @@ struct PreferencesView: View {
                 } else {
                     ContentUnavailableView("No account", systemImage: "person.crop.circle",
                                            description: Text("Sign in from the main window to see account details."))
+                }
+            case .activity:
+                Section("Read receipts") {
+                    Toggle("Share read receipts", isOn: $preferences.publicReceipts)
+                        .toggleStyle(.switch)
+                    Text("When off, your read position syncs privately between your devices. When on, other people can see when you’ve read messages.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             case .shortcuts:
                 Section("Navigation") {
