@@ -9,6 +9,7 @@ import LatticeKit
     var selected: String? {
         didSet {
             if oldValue != selected {
+                jump += 1
                 generation = UUID()
                 active = nil
                 posts = []
@@ -19,6 +20,7 @@ import LatticeKit
         }
     }
     var posts = [Post]()
+    var replies = [String: Quote]()
     var drafts = [String: String]()
     var preview = false
     var busy = true
@@ -145,6 +147,7 @@ import LatticeKit
         selected = nil
         history = [:]
         drafts = [:]
+        replies = [:]
         pinned = []
         filter = ""
         pinnedOnly = false
@@ -175,7 +178,19 @@ import LatticeKit
             for await batch in timeline.updates {
                 guard !Task.isCancelled, generation == ticket else { return }
                 slots.apply(batch)
-                posts = slots.compactMap { $0 }
+                var rows = slots.compactMap { $0 }
+                if rows.contains(where: { $0.quote?.sender == "" }) {
+                    var originals = [String: Quote]()
+                    for row in rows {
+                        if let ref = row.reference { originals[ref.eventID] = ref }
+                    }
+                    for i in rows.indices {
+                        if let q = rows[i].quote, q.sender.isEmpty, let ref = originals[q.eventID] {
+                            rows[i].quote = ref
+                        }
+                    }
+                }
+                posts = rows
                 if initial {
                     initial = false
                     if posts.count < 20 {
@@ -213,17 +228,19 @@ import LatticeKit
         guard selected == id, let text = drafts[id],
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               preview || active != nil else { return }
+        let quote = replies.removeValue(forKey: id)
         drafts[id] = nil
         jump += 1
         if preview {
-            posts.append(Post(UUID().uuidString, user, "Robin", text, Date()))
+            posts.append(Post(UUID().uuidString, user, "Robin", text, Date(), eventID: UUID().uuidString, quote: quote))
             history[id] = posts
         } else if let active, let account {
             Task {
-                do { try await active.send(text) }
+                do { try await active.send(text, replyingTo: quote?.eventID) }
                 catch {
                     guard account === self.account else { return }
                     notice = "Couldn’t queue the message. Your draft was restored."
+                    if replies[id] == nil { replies[id] = quote }
                     drafts[id] = text + (drafts[id].map { "\n" + $0 } ?? "")
                 }
             }
@@ -267,10 +284,22 @@ enum Sample {
             ("Mira", "Coffee before we start?"),
             ("Robin", "Yes please! ☕️")
         ] : [("Mira", "Welcome to #\(room.title)!"), ("Jules", room.topic + " 🎈")]
-        return lines.enumerated().map { index, pair in
-            Post(room.id + String(index), pair.0.lowercased(), pair.0, pair.1,
-                 Date().addingTimeInterval(Double(index - lines.count) * 120))
+        var result = lines.enumerated().map { index, pair in
+            let id = room.id + String(index)
+            let parent = index == 5 ? 4 : index == 7 ? 6 : nil
+            let quote = parent.map { i in
+                Quote(room.id + String(i), lines[i].0 == "Robin" ? "@robin:studio.local" : lines[i].0.lowercased(),
+                      lines[i].0, lines[i].1)
+            }
+            return Post(id, pair.0 == "Robin" ? "@robin:studio.local" : pair.0.lowercased(), pair.0, pair.1,
+                        Date().addingTimeInterval(Double(index - lines.count) * 120), eventID: id, quote: quote)
         }
+        if room.id == "general" {
+            var marker = Post("read-marker", "", "", "", .distantPast)
+            marker.readMarker = true
+            result.insert(marker, at: 8)
+        }
+        return result
     }
 
     static func earlier(_ anchor: Date) -> [Post] {

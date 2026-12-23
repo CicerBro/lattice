@@ -81,11 +81,19 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     print("PASS Return sends and Shift-Return inserts a newline")
     chat.drafts["general"] = "Example"
     chat.select("music")
-    guard chat.drafts["music"] == nil else { exit(6) }
+    try? await Task.sleep(for: .milliseconds(200))
+    guard chat.drafts["music"] == nil, editor.string.isEmpty, !editor.localUndo.canUndo,
+          editor === content.find(Composer.Input.self) else { print("FAIL editor reuse"); exit(6) }
     chat.select("general")
+    try? await Task.sleep(for: .milliseconds(200))
+    guard editor.string == "Example" else { print("FAIL restoring draft"); exit(18) }
+    guard let cell = content.find(MessageCell.self) else { exit(19) }
+    cell.replyNow()
+    guard let target = chat.replies["general"] else { print("FAIL reply target"); exit(20) }
     chat.send("general")
-    guard chat.posts.last?.text == "Example", chat.drafts["general"] == nil else { exit(7) }
-    print("PASS room drafts and local send")
+    guard chat.posts.last?.text == "Example", chat.drafts["general"] == nil,
+          chat.replies["general"] == nil, chat.posts.last?.quote == target else { exit(7) }
+    print("PASS room drafts and local reply")
     for i in 0..<100 {
         chat.select(i.isMultiple(of: 2) ? "design" : "general")
         try? await Task.sleep(for: .milliseconds(18))
@@ -101,11 +109,16 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
         let row = table.rows(in: table.visibleRect).location
         return row > 0 && row <= chat.posts.count ? chat.posts[row-1].id : nil
     }
-    let original = anchor()
-    await chat.older()
-    try? await Task.sleep(for: .milliseconds(150))
-    guard original != nil, anchor() == original else { print("FAIL scroll anchor"); exit(9) }
-    print("PASS scroll anchor")
+    for _ in 0..<3 {
+        let original = anchor()
+        await chat.older()
+        try? await Task.sleep(for: .milliseconds(300))
+        guard original != nil, anchor() == original, table.numberOfRows == chat.posts.count + 1 else {
+            print("FAIL scroll anchor", table.rows(in: table.visibleRect), chat.posts.count)
+            exit(9)
+        }
+    }
+    print("PASS scroll anchor on three history pages")
     var samples = [Double]()
     for row in stride(from: 10, through: 1000, by: 5) {
         let now = CACurrentMediaTime()

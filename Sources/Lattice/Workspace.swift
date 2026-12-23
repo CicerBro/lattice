@@ -195,32 +195,45 @@ struct Workspace: View {
                     }
             }.font(.system(size: 16)).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
             Divider()
-            if chat.roomError {
-                Spacer()
-                Button("Retry opening this room") { chat.retry += 1 }
-                Spacer()
-            } else if !chat.preview && chat.active == nil {
-                Spacer()
-                ProgressView().controlSize(.small)
-                Spacer()
-            } else {
-                MessageList(posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {
-                    Task { await chat.older() }
-                }.id(room.id)
-                HStack(spacing: 12) {
-                    Composer(text: Binding(get: { chat.drafts[room.id] ?? "" },
-                                           set: { chat.drafts[room.id] = $0 }),
-                             placeholder: "Message #\(room.title)") { chat.send(room.id) }
-                    Button { chat.send(room.id) } label: {
-                        Image(systemName: "arrow.up.circle.fill").font(.system(size: 26))
-                    }.disabled((chat.drafts[room.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .buttonStyle(.plain).foregroundStyle(Ink.accent).help("Send (Return)")
-                }
-                .id(room.id).padding(.horizontal, 16).frame(height: 56)
-                .background(Ink.box, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.edge))
-                .padding(6) // grid: ok measured Discord geometry
+            MessageList(user: chat.user, reply: { quote in
+                chat.replies[room.id] = quote
+            }, posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {
+                Task { await chat.older() }
             }
+            .overlay {
+                if chat.roomError {
+                    Ink.canvas.overlay { Button("Retry opening this room") { chat.retry += 1 } }
+                } else if !chat.preview && chat.active == nil {
+                    Ink.canvas.overlay { ProgressView().controlSize(.small) }
+                }
+            }
+            if let quote = chat.replies[room.id] {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrowshape.turn.up.left.fill")
+                    Text("Replying to " + quote.name).fontWeight(.semibold).lineLimit(1)
+                    Text(quote.excerpt).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button { chat.replies[room.id] = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).help("Cancel reply").keyboardShortcut(.cancelAction)
+                }
+                .padding(.horizontal, 12).frame(height: 32)
+                .background(Ink.selected, in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 8)
+            }
+            HStack(spacing: 12) {
+                Composer(roomID: room.id, replyID: chat.replies[room.id]?.eventID, text: Binding(get: { chat.drafts[room.id] ?? "" },
+                                       set: { chat.drafts[room.id] = $0 }),
+                         placeholder: "Message #\(room.title)") { chat.send(room.id) }
+                Button { chat.send(room.id) } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 26))
+                }.disabled((chat.drafts[room.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .buttonStyle(.plain).foregroundStyle(Ink.accent).help("Send (Return)")
+            }
+            .disabled(!chat.preview && chat.active == nil)
+            .padding(.horizontal, 16).frame(height: 56)
+            .background(Ink.box, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.edge))
+            .padding(6) // grid: ok measured Discord geometry
         }
     }
 }

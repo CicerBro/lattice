@@ -43,6 +43,11 @@ private func project(_ room: Room) -> Channel {
 }
 
 private func project(_ item: TimelineItem) -> Post? {
+    if case .readMarker = item.asVirtual() {
+        var marker = Post(item.uniqueId().id, "", "", "", .distantPast)
+        marker.readMarker = true
+        return marker
+    }
     guard let event = item.asEvent(), case let .msgLike(content) = event.content else { return nil }
     let body: String
     switch content.kind {
@@ -60,8 +65,25 @@ private func project(_ item: TimelineItem) -> Post? {
     case .sendingFailed: status = "Failed to send"
     default: break
     }
-    return Post(item.uniqueId().id, event.sender, name, body,
-                Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status)
+    var eventID: String?
+    if event.canBeRepliedTo, case .eventId(let id) = event.eventOrTransactionId { eventID = id }
+    var post = Post(item.uniqueId().id, event.sender, name, body,
+                    Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status, eventID: eventID)
+    if case .message(let message) = content.kind { post.mentions = message.mentions?.userIds ?? [] }
+    if let reply = content.inReplyTo {
+        var quote = Quote(reply.eventId(), "", "Reply", "Original message unavailable")
+        if case let .ready(original, sender, profile, _, _) = reply.event() {
+            var title = sender
+            if case let .ready(display?, false, _, _, _) = profile { title = display }
+            var excerpt = "Original message unavailable"
+            if case .msgLike(let details) = original, case .message(let message) = details.kind {
+                excerpt = message.body
+            }
+            quote = Quote(reply.eventId(), sender, title, excerpt)
+        }
+        post.quote = quote
+    }
+    return post
 }
 
 private final class Events: TimelineListener {
@@ -86,8 +108,13 @@ package final class Conversation: Sendable {
 
     deinit { handle.cancel() }
 
-    package func send(_ text: String) async throws {
-        _ = try await timeline.send(msg: messageEventContentFromMarkdown(md: text))
+    package func send(_ text: String, replyingTo: String? = nil) async throws {
+        let message = messageEventContentFromMarkdown(md: text)
+        if let replyingTo {
+            _ = try await timeline.sendReply(msg: message, eventId: replyingTo)
+        } else {
+            _ = try await timeline.send(msg: message)
+        }
     }
 
     package func older() async throws -> Bool {

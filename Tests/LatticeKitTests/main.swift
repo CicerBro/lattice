@@ -84,6 +84,19 @@ func verify() async throws {
         if messages.contains(where: { $0?.text == text && $0?.sender == creds.user }) { break }
     }
     require(messages.contains(where: { $0?.text == text }), "decrypted on second account")
+    guard let target = messages.compactMap({ $0 }).first(where: { $0.text == text })?.eventID else {
+        throw Problem.noRoom
+    }
+    let reply = UUID().uuidString
+    try await reader.send(reply, replyingTo: target)
+    var echoed = [Post?]()
+    for await edits in writer.updates {
+        echoed.apply(edits)
+        if let answer = echoed.compactMap({ $0 }).first(where: { $0.text.contains(reply) }) {
+            require(answer.quote?.eventID == target, "encrypted reply references the original event")
+            break
+        }
+    }
     await first.stop()
     await second.stop()
     try await a.logout()

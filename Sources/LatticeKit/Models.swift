@@ -9,12 +9,29 @@ package struct Channel: Identifiable, Equatable, Sendable {
     }
 }
 
+package struct Quote: Equatable, Sendable {
+    package let eventID, sender, name, excerpt: String
+    package init(_ id: String, _ sender: String, _ name: String, _ body: String) {
+        self.eventID = id
+        self.sender = sender
+        self.name = name
+        excerpt = body.prefix(240).split(whereSeparator: { $0.isNewline }).joined(separator: " ")
+    }
+}
+
 package struct Post: Identifiable, Equatable, Sendable {
     package let id, sender, name, text: String
     package let date: Date
     package let status: String?
+    package let eventID: String?
+    package var quote: Quote?
+    package var mentions: [String] = []
+    package var readMarker = false
+    package var reference: Quote? { eventID.map { Quote($0, sender, name, text) } }
     package init(_ id: String, _ sender: String, _ name: String, _ text: String,
-                 _ date: Date, status: String? = nil) {
+                 _ date: Date, status: String? = nil, eventID: String? = nil, quote: Quote? = nil) {
+        self.eventID = eventID
+        self.quote = quote
         self.id = id
         self.sender = sender
         self.name = name
