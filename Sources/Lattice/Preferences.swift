@@ -13,6 +13,13 @@ enum Theme: String, CaseIterable {
 
 @Observable final class Preferences {
     private let defaults: UserDefaults?
+    var pane: SettingsPane = .appearance
+    var showRoomAvatars: Bool {
+        didSet { defaults?.set(showRoomAvatars, forKey: "showRoomAvatars") }
+    }
+    var showTopics: Bool {
+        didSet { defaults?.set(showTopics, forKey: "showTopics") }
+    }
     var theme: Theme {
         didSet {
             defaults?.set(theme.rawValue, forKey: "theme")
@@ -20,27 +27,121 @@ enum Theme: String, CaseIterable {
         }
     }
 
-    init() {
-        let store: UserDefaults? = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil ? .standard : nil
+    init(store: UserDefaults? = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil ? .standard : nil) {
+        showRoomAvatars = store?.object(forKey: "showRoomAvatars") as? Bool ?? true
+        showTopics = store?.object(forKey: "showTopics") as? Bool ?? true
         defaults = store
         theme = Theme(rawValue: store?.string(forKey: "theme") ?? "") ?? .dark
     }
 }
 
+enum SettingsPane: String, CaseIterable {
+    case account = "Account", appearance = "Appearance", shortcuts = "Shortcuts"
+
+    var icon: String {
+        switch self {
+        case .account: "person.crop.circle.fill"
+        case .appearance: "circle.lefthalf.filled"
+        case .shortcuts: "keyboard"
+        }
+    }
+}
+
 struct PreferencesView: View {
     @Bindable var preferences: Preferences
+    let chat: Chat
     var body: some View {
-        Form {
-            Section("Appearance") {
-                Picker("Theme", selection: $preferences.theme) {
-                    ForEach(Theme.allCases, id: \.self) { theme in
-                        Text(theme.rawValue).tag(theme)
+        HStack(spacing: 0) {
+            sidebar
+            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(preferences.pane.rawValue).font(.title2.bold()).padding(.horizontal, 20).padding(.top, 20)
+                detail
+            }
+        }
+        .frame(width: 748, height: 456)
+        .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+    }
+
+    private var sidebar: some View {
+        VStack(spacing: 4) {
+            ForEach(SettingsPane.allCases, id: \.self) { pane in
+                let selected = preferences.pane == pane
+                Button { preferences.pane = pane } label: {
+                    HStack(spacing: 8) {
+                        if pane == .account, chat.joined {
+                            Avatar(pictures: chat.pictures, url: chat.profile, title: String(chat.user.dropFirst()), size: 28)
+                        } else {
+                            Image(systemName: pane.icon).foregroundStyle(.white)
+                                .frame(width: 24, height: 24)
+                                .background(pane == .appearance ? Color.indigo : .gray, in: RoundedRectangle(cornerRadius: 4))
+                        }
+                        Text(pane.rawValue).fontWeight(selected ? .semibold : .regular)
+                        Spacer()
                     }
-                }.pickerStyle(.segmented).gridProbe("theme", area: "preferences")
+                    .padding(.horizontal, 8).frame(height: 40).contentShape(Rectangle())
+                    .background(selected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(selected ? Color.white : .primary)
+                }.buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                if pane == .account { Divider().padding(.vertical, 8) }
+            }
+            Spacer()
+        }
+        .padding(12).frame(width: 196)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private var detail: some View {
+        Form {
+            switch preferences.pane {
+            case .appearance:
+                Section("Theme") {
+                    HStack(spacing: 12) {
+                        ForEach(Theme.allCases, id: \.self) { theme in
+                            ThemeChoice(theme: theme, selected: preferences.theme == theme) {
+                                preferences.theme = theme
+                            }
+                        }
+                    }.padding(.vertical, 8)
+                    .gridProbe("theme", area: "preferences")
+                    .gridArea("preferences", inset: 0)
+                }
+                Section("Rooms") {
+                    Toggle("Show avatars in the room list", isOn: $preferences.showRoomAvatars)
+                    Toggle("Show topic in the room header", isOn: $preferences.showTopics)
+                }.toggleStyle(.switch).tint(.accentColor)
+            case .account:
+                if chat.joined {
+                    Section {
+                        HStack(spacing: 12) {
+                            Avatar(pictures: chat.pictures, url: chat.profile,
+                                   title: String(chat.user.dropFirst()), size: 48)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(chat.user).font(.headline).textSelection(.enabled)
+                                Text(chat.connection).foregroundStyle(.secondary)
+                            }
+                        }.padding(.vertical, 8)
+                        if let device = chat.account?.credentials.device {
+                            LabeledContent("Device ID", value: device).textSelection(.enabled)
+                        }
+                    }
+                } else {
+                    ContentUnavailableView("No account", systemImage: "person.crop.circle",
+                                           description: Text("Sign in from the main window to see account details."))
+                }
+            case .shortcuts:
+                Section("Navigation") {
+                    LabeledContent("Open Settings", value: "⌘,")
+                    LabeledContent("Find a room", value: "⌘K")
+                }
+                Section("Messages") {
+                    LabeledContent("Send message or attachment", value: "Return")
+                    LabeledContent("Insert a new line", value: "Shift + Return")
+                    LabeledContent("Cancel reply", value: "Esc")
+                }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 148)
-        .gridArea("preferences", inset: 0)
     }
 }

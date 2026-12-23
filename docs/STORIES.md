@@ -63,3 +63,21 @@ UX: Use a lighter rounded face in the chat. Show the pointing hand on rooms, Spa
 - [self] Open both profile cards in a populated timeline.
 - [snap] Review active and inactive room weights in both appearances.
 Status: done
+
+### S-12 Settings window
+UX: Open Settings from the gear or ⌘,. Review account details and shortcuts, choose an appearance and control room avatars and topics.
+- [self] Default to Dark on first launch and restore preferences from isolated defaults.
+- [snap] Show all three panes in both appearances.
+Status: done
+
+# Milestone 3
+
+### S-13 Device trust and recovery
+UX: Check device trust and backup availability in Account. Offer setup only when safe and restore an existing backup with a recovery key.
+- [self] Create recovery on an isolated new account, protect the existing backup and restore on another device.
+Status: doing
+
+### S-14 Verify another session
+UX: Request or accept verification for your own Matrix account. Compare the displayed emoji or numbers on both devices, confirm a match or cancel.
+- [self] Compare SDK data on two loopback sessions, cancel a request, then verify and check trust.
+Status: todo

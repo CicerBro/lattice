@@ -8,6 +8,7 @@ struct LatticeApp: App {
     var body: some Scene {
         Window("Lattice", id: "main") {
             Root(chat: chat)
+                .environment(preferences)
                 .frame(minWidth: 840, minHeight: 600)
                 .ignoresSafeArea()
                 .task {
@@ -21,7 +22,7 @@ struct LatticeApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1220, height: 800)
-        Settings { PreferencesView(preferences: preferences) }
+        Settings { PreferencesView(preferences: preferences, chat: chat) }
     }
 }
 

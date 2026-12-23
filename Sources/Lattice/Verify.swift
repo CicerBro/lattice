@@ -43,10 +43,21 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
         await benchmark(chat, content, window)
         exit(0)
     }
-    guard preferences.theme == .dark else { exit(21) }
+    let suite = "local.Lattice.test." + UUID().uuidString
+    guard let store = UserDefaults(suiteName: suite) else { exit(36) }
+    let test = Preferences(store: store)
+    guard test.theme == .dark, test.showRoomAvatars, test.showTopics else { exit(21) }
+    test.theme = .light
+    test.showRoomAvatars = false
+    test.showTopics = false
+    let restored = Preferences(store: store)
+    store.removePersistentDomain(forName: suite)
+    guard restored.theme == .light, !restored.showRoomAvatars, !restored.showTopics else { exit(37) }
+    print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "attachment", "settings"] {
+        for page in ["login", "rooms", "attachment", "settings", "account", "shortcuts"] {
+            preferences.pane = page == "account" ? .account : page == "shortcuts" ? .shortcuts : .appearance
             var surface = content
             if page == "attachment" {
                 let draft = URL(filePath: dir).appending(path: "Cover notes.txt")
@@ -62,6 +73,9 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let settings = NSApp.windows.first(where: { $0 !== window && $0.isVisible && $0.canBecomeKey && $0.frame.width >= 400 }), let view = settings.contentView
                 else { print("FAIL Settings window"); exit(23) }
+                surface = view
+            } else if page == "account" || page == "shortcuts" {
+                guard let view = NSApp.windows.first(where: { $0 !== window && $0.isVisible && $0.canBecomeKey && $0.frame.width >= 400 })?.contentView else { exit(23) }
                 surface = view
             }
             if page == "rooms" { chat.demo() }
@@ -80,7 +94,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
                   (try? data.write(to: URL(fileURLWithPath: path))) != nil else { exit(5) }
             GridProbes.shared.write(to: String(path.dropLast(4)) + "-layout.json", window: content.bounds.size)
             print("PASS", path)
-            if page == "settings" {
+            if page == "shortcuts" {
                 surface.window?.close()
                 window.makeKeyAndOrderFront(nil)
                 if !dark { await chat.end() }

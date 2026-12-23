@@ -3,6 +3,7 @@ import LatticeKit
 
 struct Workspace: View {
     @Bindable var chat: Chat
+    @Environment(Preferences.self) private var preferences
     @ViewState private var recent = [String]()
     @FocusState private var searching: Bool
     @ViewState private var confirmLogout = false
@@ -147,8 +148,12 @@ struct Workspace: View {
                         Button("Recover encrypted history…") { chat.recoveryOpen = true }
                         Button("Sign out…", role: .destructive) { confirmLogout = true }
                     }
-                } label: { Image(systemName: "gearshape.fill").font(.title3) }
+                } label: { Image(systemName: "chevron.down").frame(width: 20, height: 28) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Account")
+                    .accessibilityLabel("Account")
+                SettingsLink {
+                    Image(systemName: "gearshape.fill").font(.title3).frame(width: 28, height: 28)
+                }.foregroundStyle(Ink.secondary).help("Settings (⌘,)").accessibilityLabel("Settings")
             }
             .padding(.horizontal, 12).frame(height: 56)
             .background(Ink.box, in: RoundedRectangle(cornerRadius: 8)).padding(6) // grid: ok measured Discord geometry
@@ -160,7 +165,7 @@ struct Workspace: View {
             HStack(spacing: 12) {
                 Image(systemName: "number").foregroundStyle(Ink.secondary)
                 Text(room.title).font(.system(size: 16, weight: .medium, design: .rounded)).lineLimit(1).layoutPriority(1)
-                if !room.topic.isEmpty { Text("·  " + room.topic).font(.system(size: 14, design: .rounded)).lineLimit(1).foregroundStyle(Ink.secondary) }
+                if preferences.showTopics, !room.topic.isEmpty { Text("·  " + room.topic).font(.system(size: 14, design: .rounded)).lineLimit(1).foregroundStyle(Ink.secondary) }
                 Spacer(minLength: 0)
                 if chat.active?.encrypted == true {
                     Image(systemName: "lock.fill").foregroundStyle(.green).help("End-to-end encrypted")
@@ -216,6 +221,7 @@ struct Workspace: View {
 
 
 private struct RoomButton: View {
+    @Environment(Preferences.self) private var preferences
     let pictures: Pictures
     let room: Channel
     let selected, pinned: Bool
@@ -224,7 +230,7 @@ private struct RoomButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let url = room.avatar {
+                if preferences.showRoomAvatars, let url = room.avatar {
                     Avatar(pictures: pictures, url: url, title: room.title, size: 20)
                 } else { Image(systemName: "number") }
                 Text(room.title).lineLimit(1)
