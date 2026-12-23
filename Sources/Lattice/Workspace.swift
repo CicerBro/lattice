@@ -39,7 +39,6 @@ struct Workspace: View {
                     }
                     if let room = chat.current {
                         conversation(room)
-                            .task(id: "\(room.id)/\(chat.retry)") { await chat.watch(room.id) }
                     } else {
                         ContentUnavailableView(chat.space == nil ? "No joined rooms yet" : "No joined rooms in this Space", systemImage: "number",
                                                description: Text("Rooms appear here as your account syncs."))
@@ -232,7 +231,7 @@ struct Workspace: View {
             }
             .overlay {
                 if chat.roomError {
-                    Ink.canvas.overlay { Button("Retry opening this room") { chat.retry += 1 } }
+                    Ink.canvas.overlay { Button("Retry opening this room") { chat.openSelectedRoom() } }
                 } else if !chat.preview && chat.active == nil {
                     Ink.canvas.overlay { ProgressView().controlSize(.small) }
                 }

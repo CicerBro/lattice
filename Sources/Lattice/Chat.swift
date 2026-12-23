@@ -20,6 +20,8 @@ import LatticeKit
     var selected: String? {
         didSet {
             if oldValue != selected {
+                watching?.cancel()
+                watching = nil
                 jump += 1
                 find = nil
                 change = nil
@@ -46,7 +48,7 @@ import LatticeKit
     var historyEnd = false
     var loading = false
     var roomError = false
-    var retry = 0
+    @ObservationIgnored private var watching: Task<Void, Never>?
     var filter = ""
     var pinnedOnly = false
     var pinned = Set<String>()
@@ -223,10 +225,20 @@ import LatticeKit
         selected = id
         notice = nil
         if preview { posts = history[id] ?? [] }
+        else if watching == nil { openSelectedRoom() }
     }
 
-    func watch(_ id: String) async {
-        guard let account, let directory, id == selected else { return }
+    func openSelectedRoom() {
+        guard let id = selected, let account, let directory else { return }
+        watching?.cancel()
+        watching = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            await self?.watch(id, account: account, directory: directory)
+        }
+    }
+
+    private func watch(_ id: String, account: Account, directory: DirectorySync) async {
+        guard id == selected, self.account === account else { return }
         let ticket = UUID()
         generation = ticket
         active = nil
