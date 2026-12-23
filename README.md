@@ -63,4 +63,6 @@ tools/snap.sh
 
 The check target is an executable so it can also run with a toolchain lacking Swift Testing. The live check requires uv, port 18447 on loopback, and the installed build. It creates an ephemeral Synapse instance with two disposable users and an isolated Keychain item. It exercises session restoration, encrypted delivery, edits, redactions, favourites across devices, invitations, room metadata, direct chats, three Space levels, audio transfer, mentions and notification events, private and public receipts, server-side event type, history, Space membership, avatar thumbnails, reaction updates, attachment transfers, recovery of old messages on a new device, rejection and acceptance of a verification request, and switching in the installed app. Set `LONG_RUN=1` for 500 switches. A fresh macOS installation may need Rust to build Synapse.
 
-The snapshot script uses local samples and prints the temporary output directory. It runs the layout checker and starts a separate process to test the composer, scrolling and memory. See [measurements](docs/PERFORMANCE.md).
+The snapshot script uses local samples and prints the temporary output directory. It runs the layout checker and starts a separate process to test the composer, scrolling and memory.
+
+Run `python3 tools/profile.py --rooms-only` to sample memory during launch, 200 room switches and four seconds of rest. It starts an isolated preview and writes a CSV and macOS footprint reports to a temporary directory.
