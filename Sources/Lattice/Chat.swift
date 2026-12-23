@@ -5,6 +5,7 @@ import LatticeKit
     var account: Account?
     var verification = Verification()
     var pictures = Pictures()
+    var change: MessageChange?
     var profile: String?
     var directory: DirectorySync?
     var active: Conversation?
@@ -16,6 +17,7 @@ import LatticeKit
         didSet {
             if oldValue != selected {
                 jump += 1
+                change = nil
                 generation = UUID()
                 active = nil
                 posts = []
@@ -286,6 +288,7 @@ import LatticeKit
         jump += 1
         if preview {
             var post = Post(UUID().uuidString, user, "Robin", text, Date(), eventID: UUID().uuidString, quote: quote)
+            post.editable = true
             post.avatar = user
             posts.append(post)
             history[id] = posts

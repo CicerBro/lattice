@@ -42,6 +42,7 @@ enum Sample {
             if room.id == "general" && index == 7 {
                 post.reactions = [EmojiCount("❤️", 3, mine: true), EmojiCount("🔥", 2), EmojiCount("👍", 1)]
             }
+            post.editable = pair.0 == "Robin"
             post.receiptID = id
             if room.id == "general" && index == 10 { post.readers = 2 }
             post.avatar = post.sender

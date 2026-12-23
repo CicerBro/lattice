@@ -16,6 +16,7 @@ private final class TimelineScrollView: NSScrollView {
 }
 
 struct MessageList: NSViewRepresentable {
+    let change: (MessageChange) -> Void
     let unread: Bool
     let read: (String) -> Void
     let download: (Attachment) -> Void
@@ -69,6 +70,7 @@ struct MessageList: NSViewRepresentable {
         var pictures = Pictures()
         var user = ""
         var reply: ((Quote) -> Void)?
+        var change: ((MessageChange) -> Void)?
         var jump = -1
         private var textHeights = [String: (body: String, height: CGFloat)]()
         private var measuredWidth: CGFloat = 0
@@ -92,6 +94,7 @@ struct MessageList: NSViewRepresentable {
             react = model.react
             pictures = model.pictures
             user = model.user
+            change = model.change
             reply = model.reply
             load = model.older
             button.isEnabled = !model.loading && !model.end
@@ -144,7 +147,7 @@ struct MessageList: NSViewRepresentable {
         func numberOfRows(in tableView: NSTableView) -> Int { posts.count + 1 }
 
         func grouped(_ i: Int) -> Bool {
-            guard i > 0, posts[i].readers == 0, posts[i].quote == nil, !posts[i].readMarker, posts[i].sender == posts[i-1].sender,
+            guard i > 0, !posts[i].edited, posts[i].readers == 0, posts[i].quote == nil, !posts[i].readMarker, posts[i].sender == posts[i-1].sender,
                   posts[i].status == nil, posts[i-1].status == nil else { return false }
             return abs(posts[i].date.timeIntervalSince(posts[i-1].date)) < 300
         }
@@ -196,6 +199,9 @@ struct MessageList: NSViewRepresentable {
             cell.media.configure(post.attachment, pictures: pictures)
             cell.reactions.toggle = { [weak self] key in
                 if let event = post.eventID { self?.react?(event, key) }
+            }
+            cell.change = { [weak self] deleting in
+                self?.change?(MessageChange(post: post, deleting: deleting))
             }
             cell.onReply = { [weak self] in
                 guard let target = post.reference else { return }

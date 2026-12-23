@@ -49,6 +49,8 @@ package struct Post: Identifiable, Equatable, Sendable {
     package var attachment: Attachment?
     package var reactions = [EmojiCount]()
     package var mentions: [String] = []
+    package var editable = false
+    package var edited = false
     package var readMarker = false
     package var receiptID: String?
     package var readers = 0

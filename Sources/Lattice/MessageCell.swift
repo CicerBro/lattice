@@ -19,6 +19,11 @@ final class MessageCell: NSView {
                                               accessibilityDescription: "React")!, target: nil, action: nil)
     let replyButton = NSButton(image: NSImage(systemSymbolName: "arrowshape.turn.up.left.fill",
                                               accessibilityDescription: "Reply")!, target: nil, action: nil)
+    var change: ((Bool) -> Void)?
+    private var canChange = false
+    private var editable = false
+    private let more = NSButton(image: NSImage(systemSymbolName: "ellipsis", accessibilityDescription: "Message actions")!,
+                                target: nil, action: nil)
     var onReply: (() -> Void)?
     var compact = false
     var marker = false
@@ -31,13 +36,27 @@ final class MessageCell: NSView {
 
     @objc func replyNow() { if canReply { onReply?() } }
 
+    @objc private func actions() {
+        let menu = NSMenu()
+        if editable {
+            menu.addItem(withTitle: "Edit message…", action: #selector(editText), keyEquivalent: "").target = self
+        }
+        menu.addItem(withTitle: "Remove message…", action: #selector(removeText), keyEquivalent: "").target = self
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: more.bounds.height), in: more)
+    }
+
+    @objc private func editText() { change?(false) }
+    @objc private func removeText() { change?(true) }
+
     override func mouseEntered(with event: NSEvent) {
         hovering = true
+        more.isHidden = !canChange
         reactButton.isHidden = !canReply
         replyButton.isHidden = !canReply
     }
     override func mouseExited(with event: NSEvent) {
         hovering = false
+        more.isHidden = true
         reactButton.isHidden = true
         replyButton.isHidden = true
     }
@@ -82,6 +101,11 @@ final class MessageCell: NSView {
         super.init(frame: .zero)
         [avatar, author, time, body, excerpt, quotedAuthor, replyButton].forEach { addSubview($0) }
         excerpt.lineBreakMode = .byTruncatingTail
+        more.target = self
+        more.action = #selector(actions)
+        more.isBordered = false
+        more.toolTip = "Message actions"
+        addSubview(more)
         addSubview(media)
         addSubview(reactions)
         addSubview(reactButton)
@@ -118,6 +142,9 @@ final class MessageCell: NSView {
         marker = message.readMarker
         highlighted = message.sender != user && (message.quote?.sender == user || message.mentions.contains(user))
         canReply = message.eventID != nil
+        canChange = canReply && message.sender == user
+        editable = message.editable
+        more.isHidden = !canChange || !hovering
         mediaHeight = message.attachment?.rowHeight ?? 0
         reactions.set(message.reactions)
         reactions.isHidden = message.reactions.isEmpty
@@ -148,6 +175,7 @@ final class MessageCell: NSView {
                              pictures: pictures, tint: tint)
             time.stringValue = message.date.formatted(date: Calendar.current.isDateInToday(message.date) ? .omitted : .abbreviated,
                                                        time: .shortened) + (message.status.map { "  ·  " + $0 } ?? "")
+            if message.edited { time.stringValue += "  ·  Edited" }
             if message.readers > 0 { time.stringValue += "  ·  Read by \(message.readers)" }
         }
         needsLayout = true
@@ -163,6 +191,7 @@ final class MessageCell: NSView {
     override func layout() {
         super.layout()
         let x: CGFloat = 70
+        more.frame = NSRect(x: bounds.width - 112, y: compact ? 0 : 12, width: 28, height: 24)
         reactButton.frame = NSRect(x: bounds.width - 80, y: compact ? 0 : 12, width: 28, height: 24)
         media.layoutMedia(bottom: bounds.height - (reactions.isHidden ? 8 : 40), available: max(80, bounds.width - 100))
         reactions.frame = NSRect(x: 72, y: bounds.height - 32, width: max(80, bounds.width - 100), height: 24)

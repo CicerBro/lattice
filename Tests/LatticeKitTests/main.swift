@@ -140,6 +140,21 @@ func verify() async throws {
             break
         }
     }
+    guard let original = echoed.compactMap({ $0 }).first(where: { $0.text.contains(reply) }),
+          let replyID = original.eventID else { throw Problem.noRoom }
+    let revised = UUID().uuidString
+    try await reader.editMessage(replyID, text: revised)
+    for await edits in writer.updates {
+        echoed.apply(edits)
+        if echoed.contains(where: { $0?.eventID == replyID && $0?.edited == true && $0?.text.contains(revised) == true }) { break }
+    }
+    print("PASS remote encrypted edit")
+    try await reader.removeMessage(replyID)
+    for await edits in writer.updates {
+        echoed.apply(edits)
+        if echoed.contains(where: { $0?.id == original.id && $0?.text == "Message removed" }) { break }
+    }
+    print("PASS remote redaction")
     for adding in [true, false] {
         try await reader.react(target, key: "🎯")
         for await edits in writer.updates {

@@ -68,9 +68,15 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
+        for page in ["login", "rooms", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
+            if page == "edit", let post = chat.posts.last {
+                let form = MessageChangeSheet(chat: chat, change: MessageChange(post: post, deleting: false))
+                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
             if page == "attachment" {
                 let draft = URL(filePath: dir).appending(path: "Cover notes.txt")
                 guard (try? Data("Green hills".utf8).write(to: draft)) != nil else { exit(29) }
@@ -105,7 +111,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
                 exit(33)
             }
             capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
-            if page == "comparison" { surface.removeFromSuperview() }
+            if page == "edit" || page == "comparison" { surface.removeFromSuperview() }
             if page == "shortcuts" {
                 surface.window?.close()
                 window.makeKeyAndOrderFront(nil)

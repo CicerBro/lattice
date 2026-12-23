@@ -112,6 +112,8 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     }
     if case .ready(_, _, let url, _, _) = event.senderProfile { post.avatar = url }
     if case .message(let message) = content.kind {
+        if case .text = message.msgType { post.editable = event.isOwn && event.isEditable }
+        post.edited = message.isEdited
         post.mentions = message.mentions?.userIds ?? []
         post.attachment = Attachment(message.msgType)
     }

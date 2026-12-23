@@ -59,6 +59,7 @@ struct Workspace: View {
             recent.append(value)
             if recent.count > 3 { recent.removeFirst() }
         }
+        .sheet(item: $chat.change) { MessageChangeSheet(chat: chat, change: $0) }
         .alert("Sign out of Matrix?", isPresented: $confirmLogout) {
             Button("Sign out", role: .destructive) { Task { await chat.end() } }
             Button("Cancel", role: .cancel) {}
@@ -224,7 +225,7 @@ struct Workspace: View {
                         .help("Try the available keys again")
                 }.padding(12).background(Ink.box)
             }
-            MessageList(unread: room.hasUnread, read: { event in
+            MessageList(change: { chat.change = $0 }, unread: room.hasUnread, read: { event in
                 chat.read(event, in: room.id, share: preferences.publicReceipts)
             }, download: chat.download, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
                 chat.replies[room.id] = quote

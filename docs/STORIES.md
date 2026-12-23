@@ -121,12 +121,12 @@ Status: done
 ### S-21 Message editing and removal
 UX: Open the actions menu on your own sent messages to edit text or confirm removal.
 - [self] Observe the updated text and redaction on a second device.
-Status: doing
+Status: done
 
 ### S-22 Search
 UX: Press ⌘F to find messages in a conversation, navigate matches and load older pages.
 - [self] Check case-insensitive search and selection in existing history.
-Status: todo
+Status: doing
 
 ### S-23 Persistent favourites
 UX: Star rooms and see that choice on the next Matrix sync.
