@@ -1,3 +1,19 @@
+# Milestone 3 measurements
+
+The release build used the same local setup described below. The new fixture adds several devices, cross-signing, encrypted key backup, history recovery and two verification flows. The app listens for verification requests during the benchmark. The Account screenshot was taken after the last sample.
+
+| Sample | Physical footprint |
+| --- | ---: |
+| Five seconds after choosing the history room | 95 MiB |
+| 100 switches | 100 MiB |
+| 250 switches | 101 MiB |
+| 500 switches | 109 MiB |
+| Three seconds after switching | 128 MiB |
+
+Selection to first event took 69.9 ms at p95, up from 56.0 ms in the milestone 2 fixture. The extra 19 MiB sampled after the last switch and the slower timing warrant profiling. The fixture changed, so these runs cannot isolate the cause.
+
+Two preview checks measured 63 and 64 MiB after launch, 93 and 81 MiB after 100 switches, and 99 and 88 MiB after scrolling 1,135 messages. Scroll and layout p95 was 2.15 and 2.03 ms. An earlier preview sample reached 238 MiB before returning to 85 MiB after switching. The intermittent peaks remain unresolved.
+
 # Milestone 2 measurements
 
 The final release run used the same Mac, toolchain and sampling method as milestone 1. The loopback server now includes a Space, an authenticated avatar and encrypted attachment and reaction traffic. The room selection timings include sync and model updates. The two milestones use different fixtures.

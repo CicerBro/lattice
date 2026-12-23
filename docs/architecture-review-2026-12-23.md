@@ -16,6 +16,10 @@ The largest Swift source is Chat.swift at 315 lines. The SDK boundary remains in
 
 **Plan** First commit the value type and transition tests. Then migrate Chat, the composer and the attachment controls together.
 
+## Milestone 3 check-in
+
+The verification state machine lives in LatticeKit and runs in both the app and Checks. The two-device test exercises rejection, stale confirmation, retry and success through this interface. The app owns the confirmation UI and never computes verification data. No new module split is needed. Verify.swift now spans about 300 lines. Split snapshot capture from the benchmarks when adding more screens.
+
 ## Recommendation
 
 Keep the current interfaces for this release. Move to RoomDraft before adding multiple files or persistent drafts. The present code has one attachment per message and passes the existing room-switch tests.

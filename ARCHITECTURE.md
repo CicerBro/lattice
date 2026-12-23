@@ -8,6 +8,8 @@ Account manages login, restoration and the Matrix client. Vault stores session c
 
 Attachment retains a local file URL or the SDK media source description. Encrypted media descriptions can contain decryption keys. Keep them out of logs. The SDK handles encrypted transfers. ImageIO reads image dimensions and downsamples thumbnails outside the UI target.
 
+DeviceCheck owns the Matrix verification controller and filters incoming requests to the signed-in user. Verification applies its events on the main actor. Only an explicit match for the current comparison can approve a request. The SDK supplies both the verification sequence and the independent device trust state. DeviceSecurity checks the server for a backup before enabling recovery. The recovery key stays in the setup sheet until the user confirms saving it.
+
 ## Lattice
 
 SwiftUI owns navigation, Settings and the composer controls. Chat applies directory and timeline changes on the main actor. A generation token protects room changes against delayed responses. A room can retain its draft, reply and selected file while another room is open. Uploads keep their originating conversation until completion. Signing out clears drafts, cancels remaining uploads and replaces the account's image cache.
