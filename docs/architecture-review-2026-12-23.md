@@ -35,3 +35,7 @@ Keep the current interfaces for this release. Move to RoomDraft before adding mu
 ## Alternatives considered
 
 Keep SDK listener types separate. Each handles a different generated enum. A common abstraction would still require each switch. Retain the native table and session image cache, both of which handle reuse and cancellation for multiple views.
+
+## Milestone 5 check-in
+
+RoomFind scans a snapshot of the active conversation off the main actor. The table caches up to 4,096 body heights at the current width. Matrix owns favourites, edits and redactions. Keep the existing boundaries. As membership changes arrive, preserve the original list indices in an unfiltered buffer and expose invitations separately. No major refactor is needed for this change.
