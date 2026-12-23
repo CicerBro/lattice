@@ -4,6 +4,7 @@ import LatticeKit
 struct Workspace: View {
     @Bindable var chat: Chat
     @Environment(Preferences.self) private var preferences
+    @Environment(\.openSettings) private var openSettings
     @ViewState private var recent = [String]()
     @FocusState private var searching: Bool
     @ViewState private var confirmLogout = false
@@ -18,6 +19,17 @@ struct Workspace: View {
                 navigation.gridProbe("navigation", area: "chat")
                 Divider()
                 VStack(spacing: 0) {
+                    if case .invited = chat.verification.phase {
+                        HStack {
+                            Label("Another device wants to verify this session.", systemImage: "lock.shield")
+                            Spacer()
+                            Button("Ignore") { Task { await chat.verification.cancel() } }
+                            Button("Review") {
+                                preferences.pane = .account
+                                openSettings()
+                            }
+                        }.padding(12).background(Ink.selected)
+                    }
                     if let notice = chat.notice {
                         HStack {
                             Text(notice)
@@ -36,6 +48,9 @@ struct Workspace: View {
             }
         }
         .gridArea("chat", inset: 0)
+        .task(id: chat.account?.credentials.device) {
+            if let account = chat.account { await chat.verification.watch(account) }
+        }
         .onChange(of: chat.selected, initial: true) { _, value in
             guard let value, !recent.contains(value) else { return }
             recent.append(value)

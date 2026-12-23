@@ -32,10 +32,11 @@ final class SenderButton: NSButton {
             ? "@\(sender):studio.local" : sender
         if id != profile?.id { popover?.close() }
         profile = id.isEmpty ? nil : SenderCard(name: name, id: id, avatar: avatar, pictures: pictures)
+        let wasEnabled = isEnabled
         isEnabled = profile != nil
         toolTip = profile?.id
         setAccessibilityLabel(isEnabled ? "Show profile for \(name)" : name)
-        window?.invalidateCursorRects(for: self)
+        if wasEnabled != isEnabled { window?.invalidateCursorRects(for: self) }
     }
 
     @objc private func showProfile() {

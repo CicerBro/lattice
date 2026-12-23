@@ -29,6 +29,8 @@ struct AccountSecurity: View {
     var body: some View {
         Section("Security") {
             LabeledContent("This device", value: trust)
+            VerificationPanel(model: chat.verification, phase: chat.verification.phase,
+                              canRequest: status != nil && status?.trust != .verified)
             LabeledContent("Encrypted key backup", value: backup)
             HStack {
                 if status?.canSetUp == true {
@@ -41,6 +43,12 @@ struct AccountSecurity: View {
                 Spacer()
                 Button("Refresh", systemImage: "arrow.clockwise") { refresh += 1 }
                     .disabled(status == nil)
+            }
+        }
+        .onChange(of: chat.verification.phase) { _, phase in
+            if phase == .finished {
+                refresh += 1
+                chat.retry += 1
             }
         }
         .task(id: refresh) {

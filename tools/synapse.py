@@ -71,6 +71,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 subprocess.run([app, "--sync-benchmark"], check=True, timeout=100,
                                env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room,
                                         TEST_HISTORY=history, APP_SNAPSHOT=scratch))
+                if os.environ.get("KEEP_SECURITY_SHOT") == "1":
+                    dest = pathlib.Path(tempfile.mkdtemp(prefix="Lattice-security.", dir="/tmp")) / "security.png"
+                    dest.write_bytes((pathlib.Path(scratch) / "security.png").read_bytes())
+                    print("Saved", dest)
     finally:
         server.terminate()
         server.wait(timeout=15)

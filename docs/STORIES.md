@@ -80,4 +80,12 @@ Status: done
 ### S-14 Verify another session
 UX: Request or accept verification for your own Matrix account. Compare the displayed emoji or numbers on both devices, confirm a match or cancel.
 - [self] Compare SDK data on two loopback sessions, cancel a request, then verify and check trust.
-Status: doing
+- [snap] Show the comparison prompt with sample emoji in both themes and review the signed-in test account.
+Status: done
+
+## Proposed milestones
+
+4. Unread counts, mention badges, read receipts and macOS notifications. Profile the room-switch memory spikes with a larger account before adding background work.
+5. Message editing, deletion, search and persistent favourites.
+6. Invitations, direct chat creation, room management and nested Space navigation.
+7. Inline audio and video, media controls, OAuth sign-in and release preparation.

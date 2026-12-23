@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import LatticeKit
 
 private extension NSView {
@@ -34,7 +35,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     NSApp.activate()
     window.makeKeyAndOrderFront(nil)
     if CommandLine.arguments.contains("--sync-benchmark") {
-        await syncedBenchmark(chat, content)
+        await syncedBenchmark(chat, content, preferences)
         exit(0)
     }
     if CommandLine.arguments.contains("--benchmark") {
@@ -56,7 +57,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "attachment", "settings", "account", "shortcuts"] {
+        for page in ["login", "rooms", "attachment", "comparison", "settings", "account", "shortcuts"] {
             preferences.pane = page == "account" ? .account : page == "shortcuts" ? .shortcuts : .appearance
             var surface = content
             if page == "attachment" {
@@ -64,19 +65,19 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
                 guard (try? Data("Green hills".utf8).write(to: draft)) != nil else { exit(29) }
                 chat.files["general"] = draft
             }
+            if page == "comparison" {
+                let sample = VerificationPanel(model: chat.verification,
+                    phase: .comparing(["🐈", "🌵", "🚀", "🎸", "☂️", "🍎", "🚲"]), canRequest: false)
+                surface = NSHostingView(rootView: sample.padding(20).frame(width: 496, height: 224)
+                    .background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, dark ? .dark : .light))
+                surface.frame = NSRect(x: 0, y: 0, width: 496, height: 224)
+                window.contentView?.addSubview(surface)
+            }
             if page == "settings" {
                 chat.files["general"] = nil
-                let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
-                    timestamp: 0, windowNumber: window.windowNumber, context: nil,
-                    characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!
-                guard NSApp.mainMenu?.performKeyEquivalent(with: key) == true else { print("FAIL shortcut"); exit(22) }
-                try? await Task.sleep(for: .milliseconds(500))
-                guard let settings = NSApp.windows.first(where: { $0 !== window && $0.isVisible && $0.canBecomeKey && $0.frame.width >= 400 }), let view = settings.contentView
-                else { print("FAIL Settings window"); exit(23) }
-                surface = view
+                surface = await settingsWindow(window, open: true)
             } else if page == "account" || page == "shortcuts" {
-                guard let view = NSApp.windows.first(where: { $0 !== window && $0.isVisible && $0.canBecomeKey && $0.frame.width >= 400 })?.contentView else { exit(23) }
-                surface = view
+                surface = await settingsWindow(window, open: false)
             }
             if page == "rooms" { chat.demo() }
             try? await Task.sleep(for: .milliseconds(480))
@@ -87,13 +88,8 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
                 print("FAIL attachment obscures latest message")
                 exit(33)
             }
-            guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { exit(4) }
-            content.cacheDisplay(in: content.bounds, to: bitmap)
-            let path = "\(dir)/\(page)-\(dark ? "dark" : "light").png"
-            guard let data = bitmap.representation(using: .png, properties: [:]),
-                  (try? data.write(to: URL(fileURLWithPath: path))) != nil else { exit(5) }
-            GridProbes.shared.write(to: String(path.dropLast(4)) + "-layout.json", window: content.bounds.size)
-            print("PASS", path)
+            capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
+            if page == "comparison" { surface.removeFromSuperview() }
             if page == "shortcuts" {
                 surface.window?.close()
                 window.makeKeyAndOrderFront(nil)
@@ -139,9 +135,13 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     chat.select("general")
     try? await Task.sleep(for: .milliseconds(200))
     guard editor.string == "Example" else { print("FAIL restoring draft"); exit(18) }
-    guard let cell = content.find(MessageCell.self) else { exit(19) }
+    // Row zero is history. The first view in the reuse pool may be the read marker.
+    guard let cell = list.view(atColumn: 0, row: index + 1, makeIfNecessary: true) as? MessageCell else { exit(19) }
     cell.replyNow()
-    guard let target = chat.replies["general"] else { print("FAIL reply target"); exit(20) }
+    guard let target = chat.replies["general"], target.eventID == chat.posts[index].eventID else {
+        print("FAIL reply target")
+        exit(20)
+    }
     chat.send("general")
     guard chat.posts.last?.text == "Example", chat.drafts["general"] == nil,
           chat.replies["general"] == nil, chat.posts.last?.quote == target else { exit(7) }
@@ -224,7 +224,7 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
 }
 
 // A disposable loopback account only. The test never saves the session in the user vault.
-private func syncedBenchmark(_ chat: Chat, _ content: NSView) async {
+private func syncedBenchmark(_ chat: Chat, _ content: NSView, _ preferences: Preferences) async {
     let env = ProcessInfo.processInfo.environment
     guard let password = env["TEST_PASSWORD"], let history = env["TEST_HISTORY"],
           let privateRoom = env["TEST_ROOM"] else { exit(13) }
@@ -263,8 +263,40 @@ private func syncedBenchmark(_ chat: Chat, _ content: NSView) async {
         try await Task.sleep(for: .seconds(3))
         print("Synced MiB after 5s", start, "after", switches, "switches", footprint())
         print("Room selection to first event p95 ms", latencies.sorted()[switches * 95 / 100 - 1])
+        guard chat.verification.ready else { print("FAIL verification listener"); exit(38) }
+        if let dir = env["APP_SNAPSHOT"], let window = content.window {
+            preferences.pane = .account
+            let settings = await settingsWindow(window, open: true)
+            try await Task.sleep(for: .milliseconds(500))
+            capture(settings, at: dir + "/security.png")
+            settings.window?.close()
+        }
         await chat.directory?.stop()
         try await client.logout()
         try await client.eraseLocalData()
     } catch { print("FAIL loopback test"); exit(17) }
+}
+
+
+private func settingsWindow(_ window: NSWindow, open: Bool) async -> NSView {
+    if open {
+        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: 0, windowNumber: window.windowNumber, context: nil,
+            characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!
+        guard NSApp.mainMenu?.performKeyEquivalent(with: key) == true else { print("FAIL shortcut"); exit(22) }
+        try? await Task.sleep(for: .milliseconds(500))
+    }
+    guard let view = NSApp.windows.first(where: {
+        $0 !== window && $0.isVisible && $0.canBecomeKey && $0.frame.width >= 400
+    })?.contentView else { print("FAIL Settings window"); exit(23) }
+    return view
+}
+
+private func capture(_ content: NSView, at path: String) {
+    guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { exit(4) }
+    content.cacheDisplay(in: content.bounds, to: bitmap)
+    guard let data = bitmap.representation(using: .png, properties: [:]),
+          (try? data.write(to: URL(fileURLWithPath: path))) != nil else { exit(5) }
+    GridProbes.shared.write(to: String(path.dropLast(4)) + "-layout.json", window: content.bounds.size)
+    print("PASS", path)
 }

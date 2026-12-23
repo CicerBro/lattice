@@ -3,6 +3,7 @@ import LatticeKit
 
 @Observable final class Chat {
     var account: Account?
+    var verification = Verification()
     var pictures = Pictures()
     var profile: String?
     var directory: DirectorySync?
@@ -156,6 +157,7 @@ import LatticeKit
         syncing?.cancel()
         generation = UUID()
         account = nil
+        verification = Verification()
         pictures = Pictures()
         profile = nil
         directory = nil
