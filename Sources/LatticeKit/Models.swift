@@ -2,7 +2,9 @@ import Foundation
 
 package struct Channel: Identifiable, Equatable, Sendable {
     package let id, title, topic: String
-    package init(_ id: String, _ title: String, _ topic: String = "") {
+    package var avatar: String?
+    package init(_ id: String, _ title: String, _ topic: String = "", avatar: String? = nil) {
+        self.avatar = avatar
         self.id = id
         self.title = title
         self.topic = topic
@@ -11,7 +13,9 @@ package struct Channel: Identifiable, Equatable, Sendable {
 
 package struct Quote: Equatable, Sendable {
     package let eventID, sender, name, excerpt: String
-    package init(_ id: String, _ sender: String, _ name: String, _ body: String) {
+    package var avatar: String?
+    package init(_ id: String, _ sender: String, _ name: String, _ body: String, avatar: String? = nil) {
+        self.avatar = avatar
         self.eventID = id
         self.sender = sender
         self.name = name
@@ -24,10 +28,11 @@ package struct Post: Identifiable, Equatable, Sendable {
     package let date: Date
     package let status: String?
     package let eventID: String?
+    package var avatar: String?
     package var quote: Quote?
     package var mentions: [String] = []
     package var readMarker = false
-    package var reference: Quote? { eventID.map { Quote($0, sender, name, text) } }
+    package var reference: Quote? { eventID.map { Quote($0, sender, name, text, avatar: avatar) } }
     package init(_ id: String, _ sender: String, _ name: String, _ text: String,
                  _ date: Date, status: String? = nil, eventID: String? = nil, quote: Quote? = nil) {
         self.eventID = eventID

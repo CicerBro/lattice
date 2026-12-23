@@ -2,6 +2,7 @@ import SwiftUI
 import LatticeKit
 
 struct MessageList: NSViewRepresentable {
+    let pictures: Pictures
     let user: String
     let reply: (Quote) -> Void
     let posts: [Post]
@@ -41,6 +42,7 @@ struct MessageList: NSViewRepresentable {
 
     final class Driver: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         var posts = [Post]()
+        var pictures = Pictures()
         var user = ""
         var reply: ((Quote) -> Void)?
         var jump = -1
@@ -60,6 +62,7 @@ struct MessageList: NSViewRepresentable {
         @objc func request() { load?() }
 
         func update(_ model: MessageList, _ table: NSTableView) {
+            pictures = model.pictures
             user = model.user
             reply = model.reply
             load = model.older
@@ -141,6 +144,8 @@ struct MessageList: NSViewRepresentable {
             cell.identifier = identifier
             let post = posts[row-1]
             cell.configure(post, grouped(row-1), user)
+            cell.portrait.load(cell.avatar.isHidden ? nil : post.avatar, from: pictures, radius: 20)
+            cell.quotedPortrait.load(post.quote?.avatar, from: pictures, radius: 8)
             cell.onReply = { [weak self] in
                 guard let target = post.reference else { return }
                 self?.reply?(target)
@@ -154,6 +159,8 @@ final class MessageCell: NSView {
     override var isFlipped: Bool { true }
     static let font = NSFont.systemFont(ofSize: 16)
     let avatar = NSView()
+    let portrait = PictureView()
+    let quotedPortrait = PictureView()
     let initials = NSTextField(labelWithString: "")
     let author = NSTextField(labelWithString: "")
     let time = NSTextField(labelWithString: "")
@@ -232,6 +239,8 @@ final class MessageCell: NSView {
         avatar.layer?.cornerRadius = 20
         avatar.layer?.masksToBounds = true
         avatar.addSubview(initials)
+        avatar.addSubview(portrait)
+        addSubview(quotedPortrait)
         initials.alignment = .center
         initials.font = .systemFont(ofSize: 17, weight: .bold)
         author.font = .systemFont(ofSize: 16, weight: .semibold)
@@ -297,6 +306,8 @@ final class MessageCell: NSView {
         replyButton.frame = NSRect(x: bounds.width - 48, y: compact ? 0 : 12, width: 28, height: 24)
         excerpt.frame = NSRect(x: x + 20, y: 15, width: max(80, bounds.width - 148), height: 20)
         avatar.frame = NSRect(x: 16, y: 17 + offset, width: 40, height: 40)
+        portrait.frame = avatar.bounds
+        quotedPortrait.frame = NSRect(x: 72, y: 17, width: 16, height: 16)
         initials.frame = NSRect(x: 0, y: 9, width: 40, height: 24)
         let width = min(max(60, bounds.width - 320), ceil(author.attributedStringValue.size().width) + 6)
         author.frame = NSRect(x: x, y: 16 + offset, width: width, height: 24)

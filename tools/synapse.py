@@ -39,12 +39,21 @@ with tempfile.TemporaryDirectory() as tmp:
             r = requests.request(method, api + url, json=body, headers=headers, timeout=10)
             r.raise_for_status()
             return r.json()
+        import struct, zlib
+        def chunk(name, data):
+            return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+        png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", 96, 96, 8, 2, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress((b"\x00" + b"\x38\xaa\x88"*96)*96)) + chunk(b"IEND", b""))
+        avatar = requests.post(base + "/_matrix/media/v3/upload", data=png,
+                               headers={**a, "Content-Type":"image/png"}).json()["content_uri"]
+        call("profile/@anna:localhost/avatar_url", {"avatar_url": avatar}, method="PUT")
         room = call("createRoom", dict(name="Private", invite=["@ben:localhost"],
                     initial_state=[dict(type="m.room.encryption", state_key="",
                                         content=dict(algorithm="m.megolm.v1.aes-sha2"))]))["room_id"]
         call(f"rooms/{room}/join", {}, b)
         history = call("createRoom", dict(name="History"))["room_id"]
         space = call("createRoom", dict(name="Studio", creation_content={"type": "m.space"}))["room_id"]
+        call(f"rooms/{space}/state/m.room.avatar", {"url": avatar}, method="PUT")
         call(f"rooms/{space}/state/m.space.child/{history}", {"via":["localhost"]}, method="PUT")
         for n in range(65):
             call(f"rooms/{history}/send/m.room.message/{n}", dict(msgtype="m.text", body=str(n)), method="PUT")

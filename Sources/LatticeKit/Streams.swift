@@ -39,7 +39,7 @@ private extension RoomListEntriesUpdate {
 }
 
 private func project(_ room: Room) -> Channel {
-    Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "")
+    Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
 }
 
 private func project(_ item: TimelineItem) -> Post? {
@@ -69,6 +69,7 @@ private func project(_ item: TimelineItem) -> Post? {
     if event.canBeRepliedTo, case .eventId(let id) = event.eventOrTransactionId { eventID = id }
     var post = Post(item.uniqueId().id, event.sender, name, body,
                     Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status, eventID: eventID)
+    if case .ready(_, _, let url, _, _) = event.senderProfile { post.avatar = url }
     if case .message(let message) = content.kind { post.mentions = message.mentions?.userIds ?? [] }
     if let reply = content.inReplyTo {
         var quote = Quote(reply.eventId(), "", "Reply", "Original message unavailable")
@@ -80,6 +81,7 @@ private func project(_ item: TimelineItem) -> Post? {
                 excerpt = message.body
             }
             quote = Quote(reply.eventId(), sender, title, excerpt)
+            if case .ready(_, _, let url, _, _) = profile { quote.avatar = url }
         }
         post.quote = quote
     }

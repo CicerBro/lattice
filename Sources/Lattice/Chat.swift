@@ -3,6 +3,8 @@ import LatticeKit
 
 @Observable final class Chat {
     var account: Account?
+    var pictures = Pictures()
+    var profile: String?
     var directory: DirectorySync?
     var active: Conversation?
     var spaces = [Community]()
@@ -96,6 +98,11 @@ import LatticeKit
 
     func begin(_ client: Account) {
         account = client
+        pictures = Pictures(client)
+        Task {
+            let url = await client.avatarURL()
+            if account === client { profile = url }
+        }
         connection = "Connecting"
         syncingFailed = false
         syncing?.cancel()
@@ -147,6 +154,8 @@ import LatticeKit
         syncing?.cancel()
         generation = UUID()
         account = nil
+        pictures = Pictures()
+        profile = nil
         directory = nil
         active = nil
         preview = false
@@ -276,6 +285,7 @@ import LatticeKit
     func demo() {
         busy = false
         preview = true
+        profile = user
         notice = nil
         connection = "Local preview"
         rooms = Sample.rooms

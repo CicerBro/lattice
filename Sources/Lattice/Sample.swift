@@ -33,8 +33,11 @@ enum Sample {
                 Quote(room.id + String(i), lines[i].0 == "Robin" ? "@robin:studio.local" : lines[i].0.lowercased(),
                       lines[i].0, lines[i].1)
             }
-            return Post(id, pair.0 == "Robin" ? "@robin:studio.local" : pair.0.lowercased(), pair.0, pair.1,
+            var post = Post(id, pair.0 == "Robin" ? "@robin:studio.local" : pair.0.lowercased(), pair.0, pair.1,
                         Date().addingTimeInterval(Double(index - lines.count) * 120), eventID: id, quote: quote)
+            post.avatar = post.sender
+            post.quote?.avatar = quote?.sender
+            return post
         }
         if room.id == "general" {
             var marker = Post("read-marker", "", "", "", .distantPast)

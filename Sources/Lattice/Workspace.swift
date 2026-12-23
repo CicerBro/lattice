@@ -114,7 +114,7 @@ struct Workspace: View {
                                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.secondary)
                                 .padding(.vertical, 8).padding(.leading, 8)
                             ForEach(chat.filtered) { room in
-                                RoomButton(room: room, selected: room.id == chat.selected,
+                                RoomButton(pictures: chat.pictures, room: room, selected: room.id == chat.selected,
                                            pinned: chat.pinned.contains(room.id)) { chat.select(room.id) }
                             }
                             if chat.filtered.isEmpty {
@@ -129,8 +129,7 @@ struct Workspace: View {
                 }.frame(width: 221) // grid: ok measured Discord geometry
             }
             HStack(spacing: 8) {
-                Text(String(chat.user.dropFirst().prefix(1)).uppercased())
-                    .font(.headline).frame(width: 32, height: 32).background(.indigo.gradient, in: Circle()).foregroundStyle(.white)
+                Avatar(pictures: chat.pictures, url: chat.profile, title: String(chat.user.dropFirst()), size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(chat.user).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                     HStack(spacing: 4) {
@@ -185,7 +184,7 @@ struct Workspace: View {
                     }
             }.font(.system(size: 16)).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
             Divider()
-            MessageList(user: chat.user, reply: { quote in
+            MessageList(pictures: chat.pictures, user: chat.user, reply: { quote in
                 chat.replies[room.id] = quote
             }, posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {
                 Task { await chat.older() }
@@ -230,6 +229,7 @@ struct Workspace: View {
 
 
 private struct RoomButton: View {
+    let pictures: Pictures
     let room: Channel
     let selected, pinned: Bool
     let action: () -> Void
@@ -237,7 +237,9 @@ private struct RoomButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: "number")
+                if let url = room.avatar {
+                    Avatar(pictures: pictures, url: url, title: room.title, size: 20)
+                } else { Image(systemName: "number") }
                 Text(room.title).lineLimit(1)
                 Spacer(minLength: 0)
                 if pinned { Image(systemName: "star.fill").font(.caption).foregroundStyle(Ink.accent) }

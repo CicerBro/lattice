@@ -61,6 +61,8 @@ func verify() async throws {
     guard let loaded else { throw Problem.noSecrets }
     let a = try await Account.restore(loaded, root: root)
     let b = try await Account.login(server, username: "ben", password: password, root: root)
+    guard let url = await a.avatarURL(), let thumbnail = try await a.avatar(url) else { throw Problem.noSecrets }
+    require(thumbnail.width <= 96 && thumbnail.height <= 96, "authenticated avatar thumbnail")
     let first = try await a.sync()
     let second = try await b.sync()
     await waitForRoom(first, id: history)

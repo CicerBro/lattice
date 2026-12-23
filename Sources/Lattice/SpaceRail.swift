@@ -13,10 +13,8 @@ struct SpaceRail: View {
                 Divider().frame(width: 32).padding(.vertical, 4)
                 ForEach(chat.spaces, id: \.id) { space in
                     Button { chat.chooseSpace(space.id) } label: {
-                        Text(space.title.prefix(2).uppercased()).font(.headline)
-                            .frame(width: 40, height: 40)
-                            .background(chat.spaceID == space.id ? Color.indigo : Ink.box,
-                                        in: RoundedRectangle(cornerRadius: 12))
+                        Avatar(pictures: chat.pictures, url: chat.preview ? space.id : space.avatar,
+                               title: space.title, size: 40, round: false)
                     }
                     .indicator(chat.spaceID == space.id)
                     .help(space.title).accessibilityLabel(space.title)
