@@ -1,0 +1,86 @@
+import LatticeKit
+import Foundation
+
+func require(_ condition: Bool, _ info: String) {
+    guard condition else {
+        print("FAIL " + info)
+        exit(1)
+    }
+    print("PASS " + info)
+}
+
+var list: [Int?] = []
+list.apply([.replace([2, nil, 4]), .insert(0, 1), .set(2, 3), .append([5]), .remove(0), .pop])
+require(list == [2, 3, 4], "preserve invisible slots during history and edits")
+list.apply([.trim(1), .append([6]), .replace([])])
+require(list.isEmpty, "clear and truncate")
+for input in ["", "http://example.org", "https://a@b", "https://a#b", "file:///test"] {
+    require((try? serverURL(input)) == nil, "reject invalid server " + input)
+}
+require(try serverURL(" matrix.org ") == "https://matrix.org", "HTTPS by default")
+
+func waitForRoom(_ sync: DirectorySync, id: String) async {
+    var channels = [Channel]()
+    for await change in sync.updates {
+        switch change {
+        case .list(let edits):
+            channels.apply(edits)
+            if channels.contains(where: { $0.id == id }) { return }
+        case .status(let status): print(status)
+        }
+    }
+}
+
+func loginAndClose(server: String, password: String, root: URL) async throws -> Data {
+    let a = try await Account.login(server, username: "anna", password: password, root: root)
+    return try JSONEncoder().encode(a.credentials)
+}
+
+func verify() async throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let password = env["TEST_PASSWORD"], let room = env["TEST_ROOM"], let history = env["TEST_HISTORY"] else { return }
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let server = "http://127.0.0.1:18447"
+    let saved = try await loginAndClose(server: server, password: password, root: root)
+    let creds = try JSONDecoder().decode(Credentials.self, from: saved)
+    let a = try await Account.restore(creds, root: root)
+    let b = try await Account.login(server, username: "ben", password: password, root: root)
+    let first = try await a.sync()
+    let second = try await b.sync()
+    await waitForRoom(first, id: history)
+    await waitForRoom(second, id: room)
+    print("PASS restore and room sync")
+    try await first.subscribe(history)
+    let archive = try await a.open(history)
+    var posts = [Post?]()
+    for await edits in archive.updates {
+        posts.apply(edits)
+        if posts.compactMap({$0}).last?.text == "64" { break }
+    }
+    let before = posts.count
+    _ = try await archive.older()
+    for await edits in archive.updates {
+        posts.apply(edits)
+        if posts.count > before { break }
+    }
+    require(posts.count > before, "history pagination")
+    try await first.subscribe(room)
+    try await second.subscribe(room)
+    let writer = try await a.open(room)
+    let reader = try await b.open(room)
+    require(writer.encrypted && reader.encrypted, "encrypted room")
+    let text = UUID().uuidString
+    try await writer.send(text)
+    var messages = [Post?]()
+    for await edits in reader.updates {
+        messages.apply(edits)
+        if messages.contains(where: { $0?.text == text && $0?.sender == creds.user }) { break }
+    }
+    require(messages.contains(where: { $0?.text == text }), "decrypted on second account")
+    await first.stop()
+    await second.stop()
+    try await a.logout()
+    try await b.logout()
+}
+do { try await verify() } catch { print("FAIL", error); exit(1) }

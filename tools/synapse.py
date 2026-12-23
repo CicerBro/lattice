@@ -1,0 +1,56 @@
+"""Ephemeral loopback homeserver. Run with a Python environment containing matrix-synapse."""
+import os, pathlib, secrets, subprocess, sys, tempfile, time
+import requests, yaml
+
+binary = pathlib.Path(sys.argv[1]).resolve()
+port = 18447
+base = f"http://127.0.0.1:{port}"
+api = base + "/_matrix/client/v3/"
+start = [sys.executable, "-m", "synapse.app.homeserver", "-c", "homeserver.yaml"]
+with tempfile.TemporaryDirectory() as tmp:
+    os.chdir(tmp)
+    subprocess.run(start + ["--server-name", "localhost", "--generate-config", "--report-stats=no"], check=True)
+    file = pathlib.Path("homeserver.yaml")
+    config = yaml.safe_load(file.read_text())
+    config.update(listeners=[dict(type="http", port=port, bind_addresses=["127.0.0.1"],
+                                  resources=[dict(names=["client"])])],
+                  federation_domain_whitelist=[], rc_message=dict(per_second=100, burst_count=200),
+                  trusted_key_servers=[], suppress_key_server_warning=True)
+    file.write_text(yaml.safe_dump(config))
+    server = subprocess.Popen(start)
+    try:
+        for i in range(100):
+            if server.poll() is not None:
+                raise RuntimeError("Synapse could not start")
+            try:
+                if requests.get(api + "login", timeout=1).ok:
+                    break
+            except requests.ConnectionError:
+                time.sleep(.1)
+        password = secrets.token_hex(18)
+        def user(name):
+            subprocess.run([str(pathlib.Path(sys.executable).parent / "register_new_matrix_user"),
+                            "-u", name, "-p", password, "--no-admin", "-c", str(file), base], check=True)
+            result = requests.post(api + "login", json=dict(type="m.login.password", user=name, password=password))
+            return {"Authorization": "Bearer " + result.json()["access_token"]}
+        a, b = user("anna"), user("ben")
+        def call(url, body, headers=a, method="POST"):
+            r = requests.request(method, api + url, json=body, headers=headers, timeout=10)
+            r.raise_for_status()
+            return r.json()
+        room = call("createRoom", dict(name="Private", invite=["@ben:localhost"],
+                    initial_state=[dict(type="m.room.encryption", state_key="",
+                                        content=dict(algorithm="m.megolm.v1.aes-sha2"))]))["room_id"]
+        call(f"rooms/{room}/join", {}, b)
+        history = call("createRoom", dict(name="History"))["room_id"]
+        for n in range(65):
+            call(f"rooms/{history}/send/m.room.message/{n}", dict(msgtype="m.text", body=str(n)), method="PUT")
+        subprocess.run([binary], check=True, timeout=90,
+                       env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room, TEST_HISTORY=history))
+        events = requests.get(api + f"rooms/{room}/messages?dir=b&limit=5", headers=a).json()["chunk"]
+        assert any(e["type"]=="m.room.encrypted" for e in events)
+        assert not any(e["type"]=="m.room.message" for e in events)
+        print("PASS server saw ciphertext")
+    finally:
+        server.terminate()
+        server.wait(timeout=15)

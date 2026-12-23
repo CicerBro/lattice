@@ -1,0 +1,156 @@
+import Foundation
+import MatrixRustSDK
+
+// Keep SDK indices intact, including slots for virtual items and hidden state.
+private extension TimelineDiff {
+    func edit() -> Edit<Post?> {
+        switch self {
+        case .append(let values): .append(values.map(project))
+        case .reset(let values): .replace(values.map(project))
+        case .clear: .replace([])
+        case .pushFront(let value): .insert(0, project(value))
+        case .pushBack(let value): .append([project(value)])
+        case .popFront: .remove(0)
+        case .popBack: .pop
+        case let .insert(i, value): .insert(Int(i), project(value))
+        case let .set(i, value): .set(Int(i), project(value))
+        case .remove(let i): .remove(Int(i))
+        case .truncate(let n): .trim(Int(n))
+        }
+    }
+}
+
+private extension RoomListEntriesUpdate {
+    func edit() -> Edit<Channel> {
+        switch self {
+        case .append(let values): .append(values.map(project))
+        case .reset(let values): .replace(values.map(project))
+        case .clear: .replace([])
+        case .pushFront(let value): .insert(0, project(value))
+        case .pushBack(let value): .append([project(value)])
+        case .popFront: .remove(0)
+        case .popBack: .pop
+        case let .insert(i, value): .insert(Int(i), project(value))
+        case let .set(i, value): .set(Int(i), project(value))
+        case .remove(let i): .remove(Int(i))
+        case .truncate(let n): .trim(Int(n))
+        }
+    }
+}
+
+private func project(_ room: Room) -> Channel {
+    Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "")
+}
+
+private func project(_ item: TimelineItem) -> Post? {
+    guard let event = item.asEvent(), case let .msgLike(content) = event.content else { return nil }
+    let body: String
+    switch content.kind {
+    case .message(let message): body = message.body
+    case .sticker(let text, _, _): body = text
+    case .unableToDecrypt: body = "Unable to decrypt this message."
+    case .redacted: body = "Message removed"
+    default: return nil
+    }
+    var name = event.sender
+    if case let .ready(display?, false, _, _, _) = event.senderProfile { name = display }
+    var status: String?
+    switch event.localSendState {
+    case .notSentYet: status = "Sending…"
+    case .sendingFailed: status = "Failed to send"
+    default: break
+    }
+    return Post(item.uniqueId().id, event.sender, name, body,
+                Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status)
+}
+
+private final class Events: TimelineListener {
+    let sink: AsyncStream<[Edit<Post?>]>.Continuation
+    init(_ sink: AsyncStream<[Edit<Post?>]>.Continuation) { self.sink = sink }
+    func onUpdate(diff: [TimelineDiff]) { sink.yield(diff.map { $0.edit() }) }
+}
+
+package final class Conversation: Sendable {
+    private let timeline: Timeline
+    package let encrypted: Bool
+    package let updates: AsyncStream<[Edit<Post?>]>
+    private let handle: TaskHandle
+
+    fileprivate init(_ room: Room) async throws {
+        encrypted = await room.isEncrypted()
+        timeline = try await room.timeline()
+        let (stream, sink) = AsyncStream<[Edit<Post?>]>.makeStream()
+        updates = stream
+        handle = await timeline.addListener(listener: Events(sink))
+    }
+
+    deinit { handle.cancel() }
+
+    package func send(_ text: String) async throws {
+        _ = try await timeline.send(msg: messageEventContentFromMarkdown(md: text))
+    }
+
+    package func older() async throws -> Bool {
+        try await timeline.paginateBackwards(numEvents: 40)
+    }
+}
+
+package enum SyncChange: Sendable {
+    case list([Edit<Channel>])
+    case status(String)
+}
+
+private final class Rooms: RoomListEntriesListener, SyncServiceStateObserver {
+    let sink: AsyncStream<SyncChange>.Continuation
+    init(_ sink: AsyncStream<SyncChange>.Continuation) { self.sink = sink }
+    func onUpdate(roomEntriesUpdate: [RoomListEntriesUpdate]) {
+        sink.yield(.list(roomEntriesUpdate.map { $0.edit() }))
+    }
+    func onUpdate(state: SyncServiceState) {
+        switch state {
+        case .running: sink.yield(.status("Connected"))
+        case .offline: sink.yield(.status("Offline"))
+        case .error, .terminated: sink.yield(.status("Sync stopped"))
+        case .idle: sink.yield(.status("Connecting"))
+        }
+    }
+}
+
+package final class DirectorySync: Sendable {
+    private let service: SyncService
+    private let result: RoomListEntriesWithDynamicAdaptersResult
+    private let state: TaskHandle
+    package let updates: AsyncStream<SyncChange>
+
+    fileprivate init(_ client: Client) async throws {
+        let (stream, sink) = AsyncStream<SyncChange>.makeStream()
+        updates = stream
+        let listener = Rooms(sink)
+        service = try await client.syncService().withOfflineMode().withRoomListTimelineLimit(limit: 1).finish()
+        state = service.state(listener: listener)
+        let rooms = try await service.roomListService().allRooms()
+        result = rooms.entriesWithDynamicAdapters(pageSize: 500, listener: listener)
+        _ = result.controller().setFilter(kind: .all(filters: [.joined, .nonSpace]))
+        await service.start()
+    }
+
+    deinit {
+        state.cancel()
+        result.entriesStream().cancel()
+    }
+
+    package func subscribe(_ id: String) async throws {
+        try await service.roomListService().resetAndAddRoomSubscriptions(roomIds: [id])
+    }
+    package func more() { result.controller().addOnePage() }
+    package func start() async { await service.start() }
+    package func stop() async { await service.stop() }
+}
+
+package extension Account {
+    func sync() async throws -> DirectorySync { try await DirectorySync(client) }
+    func open(_ id: String) async throws -> Conversation {
+        guard let room = try client.getRoom(roomId: id) else { throw Problem.noRoom }
+        return try await Conversation(room)
+    }
+}
