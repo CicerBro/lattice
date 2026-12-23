@@ -148,6 +148,7 @@ struct Login: View {
 
 struct Recovery: View {
     let chat: Chat
+    @Environment(\.dismiss) private var dismiss
     @ViewState private var key = ""
     @ViewState private var error = false
     @ViewState private var working = false
@@ -160,20 +161,23 @@ struct Recovery: View {
             if error { Text("Couldn’t recover keys. Check your key and connection.").foregroundStyle(.red) }
             HStack {
                 Spacer()
-                Button("Cancel") { chat.recoveryOpen = false }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(working ? "Recovering…" : "Recover") {
+                    guard let account = chat.account else { return }
                     working = true
+                    error = false
                     Task {
-                        defer { working = false }
+                        defer { working = false; key = "" }
                         do {
-                            try await chat.account?.recover(key)
-                            chat.recoveryOpen = false
+                            try await account.recover(key.trimmingCharacters(in: .whitespacesAndNewlines))
+                            guard chat.account === account else { return }
                             chat.retry += 1
+                            dismiss()
                         } catch { self.error = true }
                     }
                 }.keyboardShortcut(.defaultAction).disabled(key.isEmpty)
             }.disabled(working)
-        }.padding(24).frame(width: 416)
+        }.padding(24).frame(width: 416).interactiveDismissDisabled(working)
     }
 }
 

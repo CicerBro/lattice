@@ -15,6 +15,8 @@ with tempfile.TemporaryDirectory() as tmp:
     config = yaml.safe_load(file.read_text())
     config.update(listeners=[dict(type="http", port=port, bind_addresses=["127.0.0.1"],
                                   resources=[dict(names=["client"])])],
+                  # The loopback checks sign several disposable devices in from one address.
+                  rc_login=dict(address=dict(per_second=1, burst_count=12)),
                   federation_domain_whitelist=[], rc_message=dict(per_second=100, burst_count=200),
                   trusted_key_servers=[], suppress_key_server_warning=True)
     file.write_text(yaml.safe_dump(config))

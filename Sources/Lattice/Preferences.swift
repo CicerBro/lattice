@@ -126,6 +126,14 @@ struct PreferencesView: View {
                             LabeledContent("Device ID", value: device).textSelection(.enabled)
                         }
                     }
+                    if let account = chat.account {
+                        AccountSecurity(chat: chat, account: account).id(account.credentials.device)
+                    } else {
+                        Section("Security") {
+                            Label("Sign in to verify this device or recover encrypted history.", systemImage: "lock.shield")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 } else {
                     ContentUnavailableView("No account", systemImage: "person.crop.circle",
                                            description: Text("Sign in from the main window to see account details."))

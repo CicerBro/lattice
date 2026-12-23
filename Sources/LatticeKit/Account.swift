@@ -77,6 +77,7 @@ package final class Account: Sendable {
                                                 attributes: [.posixPermissions: 0o700])
         let store = SqliteStoreBuilder(dataPath: path.path, cachePath: path.path).passphrase(passphrase: key)
         return try await ClientBuilder().homeserverUrl(url: server)
+            .autoEnableCrossSigning(autoEnableCrossSigning: true)
             .sqliteStore(config: store).slidingSyncVersionBuilder(versionBuilder: mode).build()
     }
 

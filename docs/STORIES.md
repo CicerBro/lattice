@@ -75,9 +75,9 @@ Status: done
 ### S-13 Device trust and recovery
 UX: Check device trust and backup availability in Account. Offer setup only when safe and restore an existing backup with a recovery key.
 - [self] Create recovery on an isolated new account, protect the existing backup and restore on another device.
-Status: doing
+Status: done
 
 ### S-14 Verify another session
 UX: Request or accept verification for your own Matrix account. Compare the displayed emoji or numbers on both devices, confirm a match or cancel.
 - [self] Compare SDK data on two loopback sessions, cancel a request, then verify and check trust.
-Status: todo
+Status: doing

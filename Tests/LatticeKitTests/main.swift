@@ -139,9 +139,28 @@ func verify() async throws {
             break
         }
     }
+    let security = await b.security()
+    require(security.canSetUp, "new account can set up recovery")
+    let recoveryKey = try await b.setUpRecovery()
+    require(!recoveryKey.isEmpty, "created recovery key")
+    let enabled = await b.security()
+    require(enabled.hasBackup == true && !enabled.canSetUp, "existing backup protected")
+    let recovering = try await Account.login(server, username: "ben", password: password, root: root)
+    let recoverySync = try await recovering.sync()
+    await waitForRoom(recoverySync, id: room)
+    require(!(await recovering.security()).canSetUp, "second device cannot replace recovery")
+    do {
+        try await recovering.recover("invalid")
+        require(false, "invalid recovery key accepted")
+    } catch { print("PASS wrong recovery key rejected") }
+    try await recovering.recover(recoveryKey)
+    let recovered = await recovering.security()
+    require(recovered.trust == .verified && recovered.recovery == .enabled, "recovered keys and trust")
+    await recoverySync.stop()
+    try await recovering.logout()
     await first.stop()
     await second.stop()
     try await a.logout()
     try await b.logout()
 }
-do { try await verify() } catch { print("FAIL", error); exit(1) }
+do { try await verify() } catch { print("FAIL loopback check", type(of: error)); exit(1) }
