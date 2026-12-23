@@ -35,7 +35,8 @@ package struct EmojiCount: Equatable, Sendable {
 }
 
 package struct Post: Identifiable, Equatable, Sendable {
-    package let id, sender, name, text: String
+    package let id, sender, name: String
+    package var text: String
     package let date: Date
     package let status: String?
     package let eventID: String?
@@ -45,6 +46,8 @@ package struct Post: Identifiable, Equatable, Sendable {
     package var reactions = [EmojiCount]()
     package var mentions: [String] = []
     package var readMarker = false
+    package var missingSession: String?
+    package var needsKeys: Bool { missingSession != nil }
     package var reference: Quote? { eventID.map { Quote($0, sender, name, text, avatar: avatar) } }
     package init(_ id: String, _ sender: String, _ name: String, _ text: String,
                  _ date: Date, status: String? = nil, eventID: String? = nil, quote: Quote? = nil) {

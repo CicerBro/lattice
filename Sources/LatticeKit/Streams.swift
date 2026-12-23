@@ -51,9 +51,27 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     }
     guard let event = item.asEvent(), case let .msgLike(content) = event.content else { return nil }
     let body: String
+    var missing: String?
     switch content.kind {
     case .message(let message): body = message.body
     case .sticker(let text, _, _): body = text
+    case .unableToDecrypt(.megolmV1AesSha2(let id, let cause)):
+        switch cause {
+        case .sentBeforeWeJoined: body = "Sent before you joined this room."
+        case .withheldBySender: body = "The sender withheld this message key."
+        case .verificationViolation, .unsignedDevice, .unknownDevice:
+            body = "The sender’s device could not be authenticated."
+        case .malformed: body = "Invalid encrypted message."
+        case .historicalMessageAndBackupIsDisabled:
+            body = "No backup was found for this older message."
+            missing = id
+        case .historicalMessageAndDeviceIsUnverified, .withheldForUnverifiedOrInsecureDevice:
+            body = "This device needs verification to request the message key."
+            missing = id
+        case .unknown:
+            body = "Message key unavailable on this device."
+            missing = id
+        }
     case .unableToDecrypt: body = "Unable to decrypt this message."
     case .redacted: body = "Message removed"
     default: return nil
@@ -70,6 +88,7 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     if event.canBeRepliedTo, case .eventId(let id) = event.eventOrTransactionId { eventID = id }
     var post = Post(item.uniqueId().id, event.sender, name, body,
                     Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status, eventID: eventID)
+    post.missingSession = missing
     if case .ready(_, _, let url, _, _) = event.senderProfile { post.avatar = url }
     if case .message(let message) = content.kind {
         post.mentions = message.mentions?.userIds ?? []
@@ -133,6 +152,11 @@ package final class Conversation: Sendable {
 
     package func react(_ event: String, key: String) async throws {
         _ = try await timeline.toggleReaction(itemId: .eventId(eventId: event), key: key)
+    }
+
+    package func retryDecryption(_ posts: [Post]) {
+        let sessions = Set(posts.compactMap(\.missingSession))
+        if !sessions.isEmpty { timeline.retryDecryption(sessionIds: Array(sessions)) }
     }
 
     package func older() async throws -> Bool {

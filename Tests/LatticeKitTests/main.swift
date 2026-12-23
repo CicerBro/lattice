@@ -153,13 +153,19 @@ func verify() async throws {
         try await recovering.recover("invalid")
         require(false, "invalid recovery key accepted")
     } catch { print("PASS wrong recovery key rejected") }
-    try await recovering.recover(recoveryKey)
-    let recovered = await recovering.security()
-    require(recovered.trust == .verified && recovered.recovery == .enabled, "recovered keys and trust")
     try await recoverySync.subscribe(room)
     let restoredTimeline = try await recovering.open(room)
     var restoredPosts = [Post?]()
     _ = try await restoredTimeline.older()
+    for await batch in restoredTimeline.updates {
+        restoredPosts.apply(batch)
+        if restoredPosts.contains(where: { $0?.needsKeys == true }) { break }
+    }
+    require(!restoredPosts.contains { $0?.text == text }, "password login alone lacks old keys")
+    try await recovering.recover(recoveryKey)
+    let recovered = await recovering.security()
+    require(recovered.trust == .verified && recovered.recovery == .enabled, "recovered keys and trust")
+    restoredTimeline.retryDecryption(restoredPosts.compactMap { $0 })
     for await batch in restoredTimeline.updates {
         restoredPosts.apply(batch)
         if restoredPosts.contains(where: { $0?.text == text }) { break }

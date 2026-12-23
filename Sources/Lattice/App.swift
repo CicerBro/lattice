@@ -175,7 +175,7 @@ struct Recovery: View {
                         do {
                             try await account.recover(key.trimmingCharacters(in: .whitespacesAndNewlines))
                             guard chat.account === account else { return }
-                            chat.retry += 1
+                            chat.active?.retryDecryption(chat.posts)
                             dismiss()
                         } catch { self.error = true }
                     }

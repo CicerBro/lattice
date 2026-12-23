@@ -18,6 +18,17 @@ struct AccountSecurity: View {
         }
     }
 
+    private func historyAdvice(_ status: DeviceSecurity) -> String {
+        if status.hasBackup == false {
+            return "No server backup was found. Keep any device that can read these messages signed in. Check backup settings there before creating a new backup."
+        }
+        if status.hasBackup == nil { return "Couldn’t check your backup. Check your connection and refresh." }
+        if status.recovery == .enabled {
+            return "Some keys are still missing. Retry in the room. A backup may not contain every message key."
+        }
+        return "A password signs you in. To read older messages, verify with an existing session or enter your saved recovery key."
+    }
+
     private var backup: String {
         switch status?.hasBackup {
         case true: "Available"
@@ -32,6 +43,10 @@ struct AccountSecurity: View {
             VerificationPanel(model: chat.verification, phase: chat.verification.phase,
                               canRequest: status != nil && status?.trust != .verified)
             LabeledContent("Encrypted key backup", value: backup)
+            if let status, chat.posts.contains(where: \.needsKeys) {
+                Text(historyAdvice(status)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 if status?.canSetUp == true {
                     Button("Set Up Recovery…") { setup = true }
@@ -48,7 +63,6 @@ struct AccountSecurity: View {
         .onChange(of: chat.verification.phase) { _, phase in
             if phase == .finished {
                 refresh += 1
-                chat.retry += 1
             }
         }
         .task(id: refresh) {

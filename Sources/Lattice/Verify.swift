@@ -66,7 +66,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "attachment", "comparison", "settings", "account", "shortcuts"] {
+        for page in ["login", "rooms", "attachment", "comparison", "history", "settings", "account", "shortcuts"] {
             preferences.pane = page == "account" ? .account : page == "shortcuts" ? .shortcuts : .appearance
             var surface = content
             if page == "attachment" {
@@ -81,6 +81,11 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
                     .background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, dark ? .dark : .light))
                 surface.frame = NSRect(x: 0, y: 0, width: 496, height: 224)
                 window.contentView?.addSubview(surface)
+            }
+            if page == "history" {
+                chat.files["general"] = nil
+                chat.posts[chat.posts.count - 1].missingSession = "sample"
+                chat.posts[chat.posts.count - 1].text = "Message key unavailable on this device."
             }
             if page == "settings" {
                 chat.files["general"] = nil

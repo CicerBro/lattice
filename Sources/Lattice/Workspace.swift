@@ -51,6 +51,9 @@ struct Workspace: View {
         .task(id: chat.account?.credentials.device) {
             if let account = chat.account { await chat.verification.watch(account) }
         }
+        .onChange(of: chat.verification.phase) { _, phase in
+            if phase == .finished { chat.active?.retryDecryption(chat.posts) }
+        }
         .onChange(of: chat.selected, initial: true) { _, value in
             guard let value, !recent.contains(value) else { return }
             recent.append(value)
@@ -204,6 +207,23 @@ struct Workspace: View {
                     }
             }.font(.system(size: 16)).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
             Divider()
+            if chat.posts.contains(where: \.needsKeys) {
+                HStack(spacing: 12) {
+                    Image(systemName: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Some message keys are missing").fontWeight(.semibold)
+                        Text("Verify this device or restore your key backup in Account settings.")
+                            .foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Button("Account Settings") {
+                        preferences.pane = .account
+                        openSettings()
+                    }
+                    Button("Retry") { chat.active?.retryDecryption(chat.posts) }
+                        .help("Try the available keys again")
+                }.padding(12).background(Ink.box)
+            }
             MessageList(download: chat.download, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
                 chat.replies[room.id] = quote
             }, posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {

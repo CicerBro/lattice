@@ -93,11 +93,11 @@ Status: done
 ### S-16 Recover open history
 UX: Explain missing history keys and offer verification, recovery and retry from an affected timeline.
 - [self] Sign in on a new device, load unavailable history, restore the backup and read the open timeline.
-Status: doing
+Status: done
 
 ### S-17 Unread counts and mentions
 UX: Identify unread rooms and mentions in the room list and Spaces.
-Status: todo
+Status: doing
 
 ### S-18 Read receipts
 UX: Mark the visible end of a conversation read and offer control over public read receipts.
