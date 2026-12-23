@@ -39,3 +39,7 @@ Keep SDK listener types separate. Each handles a different generated enum. A com
 ## Milestone 5 check-in
 
 RoomFind scans a snapshot of the active conversation off the main actor. The table caches up to 4,096 body heights at the current width. Matrix owns favourites, edits and redactions. Keep the existing boundaries. As membership changes arrive, preserve the original list indices in an unfiltered buffer and expose invitations separately. No major refactor is needed for this change.
+
+## Milestone 6 check-in
+
+The SDK supplies a single ordered list for both invitations and joined rooms. SpaceGraph derives navigation from local child events, and the three-level test exercises the SDK boundary. Keep room actions in LatticeKit. Verify.swift is now over 350 lines, so move fixture rendering out when adding playback tests. Keep player lifetime independent of chat drafts.
