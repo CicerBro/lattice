@@ -152,6 +152,8 @@ struct Workspace: View {
                 }
                 Spacer(minLength: 0)
                 Menu {
+                    SettingsLink { Text("Settings…") }
+                    Divider()
                     if chat.preview {
                         Button("Exit preview") { Task { await chat.end() } }
                     } else {

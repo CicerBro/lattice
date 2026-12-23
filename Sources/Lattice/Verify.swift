@@ -22,7 +22,7 @@ private func footprint() -> Int {
 }
 
 // Never touch the user's account or Keychain in snapshot mode.
-func verify(_ chat: Chat) async {
+func verify(_ chat: Chat, _ preferences: Preferences) async {
     guard let dir = ProcessInfo.processInfo.environment["APP_SNAPSHOT"],
           dir.hasPrefix("/tmp/") || dir.hasPrefix("/private/tmp/") else { exit(2) }
     chat.busy = false
@@ -43,12 +43,24 @@ func verify(_ chat: Chat) async {
         await benchmark(chat, content, window)
         exit(0)
     }
+    guard preferences.theme == .dark else { exit(21) }
     for dark in [false, true] {
-        NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        window.appearance = NSApp.appearance
-        for page in ["login", "rooms"] {
+        preferences.theme = dark ? .dark : .light
+        for page in ["login", "rooms", "settings"] {
+            var surface = content
+            if page == "settings" {
+                let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                    timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                    characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!
+                guard NSApp.mainMenu?.performKeyEquivalent(with: key) == true else { print("FAIL shortcut"); exit(22) }
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let settings = NSApp.windows.first(where: { $0 !== window && $0.isVisible && $0.canBecomeKey && $0.frame.width >= 400 }), let view = settings.contentView
+                else { print("FAIL Settings window"); exit(23) }
+                surface = view
+            }
             if page == "rooms" { chat.demo() }
             try? await Task.sleep(for: .milliseconds(480))
+            let content = surface
             content.layoutSubtreeIfNeeded()
             guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { exit(4) }
             content.cacheDisplay(in: content.bounds, to: bitmap)
@@ -57,7 +69,11 @@ func verify(_ chat: Chat) async {
                   (try? data.write(to: URL(fileURLWithPath: path))) != nil else { exit(5) }
             GridProbes.shared.write(to: String(path.dropLast(4)) + "-layout.json", window: content.bounds.size)
             print("PASS", path)
-            if !dark && page == "rooms" { await chat.end() }
+            if page == "settings" {
+                surface.window?.close()
+                window.makeKeyAndOrderFront(nil)
+                if !dark { await chat.end() }
+            }
         }
     }
     exit(0)

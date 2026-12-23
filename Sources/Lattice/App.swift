@@ -3,6 +3,7 @@ import LatticeKit
 
 @main
 struct LatticeApp: App {
+    @ViewState private var preferences = Preferences()
     @ViewState private var chat = Chat()
     var body: some Scene {
         Window("Lattice", id: "main") {
@@ -10,8 +11,9 @@ struct LatticeApp: App {
                 .frame(minWidth: 840, minHeight: 600)
                 .ignoresSafeArea()
                 .task {
+                    NSApp.appearance = preferences.theme.appearance
                     if ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil {
-                        await verify(chat)
+                        await verify(chat, preferences)
                     } else if CommandLine.arguments.contains("--preview") {
                         chat.demo()
                     } else { await chat.restore() }
@@ -19,6 +21,7 @@ struct LatticeApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1220, height: 800)
+        Settings { PreferencesView(preferences: preferences) }
     }
 }
 

@@ -28,3 +28,31 @@ Choose a message, quote it, and send a reply.
 
 ## Next
 Device verification, Space navigation, reactions, notifications and attachments.
+
+# Milestone 2
+
+### S-06 Settings
+UX: Open Settings from the app menu, ⌘, or the account menu. Select Dark, Light or System.
+- [self] Dark is the first-launch default and ⌘, opens Settings.
+- [snap] Show the appearance picker in both themes.
+Status: done
+
+### S-07 Spaces
+UX: Select a Space in the left rail to see its joined rooms. Home clears the filter.
+- [self] A real Space includes the correct joined rooms.
+Status: doing
+
+### S-08 Avatars
+UX: Show Matrix avatars in rows and on the rail. Use initials if missing.
+- [self] Download and decode an authenticated Matrix avatar.
+Status: todo
+
+### S-09 Reactions
+UX: Hover a message to choose an emoji. Click a chip to toggle it.
+- [self] A remote account sees both the reaction and its removal.
+Status: todo
+
+### S-10 Attachments
+UX: Use the plus button, review the file and press Return. Save downloads through a native panel.
+- [self] Images and files round-trip in encrypted chat.
+Status: todo
