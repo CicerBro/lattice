@@ -8,6 +8,12 @@ final class ReadingPosition: NSObject {
     private var pending: Task<Void, Never>?
     private var report: ((String) -> Void)?
 
+    private let isForeground: (NSWindow) -> Bool
+
+    init(isForeground: @escaping (NSWindow) -> Bool = { $0.isKeyWindow && $0.occlusionState.contains(.visible) }) {
+        self.isForeground = isForeground
+    }
+
     func observe(_ table: NSTableView, clip: NSClipView) {
         self.table = table
         clip.postsBoundsChangedNotifications = true
@@ -28,13 +34,13 @@ final class ReadingPosition: NSObject {
     }
 
     private var atEnd: Bool {
-        guard let table, let window = table.window, window.isKeyWindow, window.occlusionState.contains(.visible),
+        guard let table, let window = table.window, isForeground(window),
               !table.visibleRect.isEmpty, table.numberOfRows > 1 else { return false }
         let bottom = table.rect(ofRow: table.numberOfRows - 1).maxY
         return bottom <= table.visibleRect.maxY + 1
     }
 
-    @objc private func recheck() {
+    @objc func recheck() {
         pending?.cancel()
         guard let candidate, atEnd else { return }
         pending = Task { [weak self] in

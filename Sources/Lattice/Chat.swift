@@ -115,6 +115,8 @@ import LatticeKit
                 let service = try await client.sync()
                 guard !Task.isCancelled else { await service.stop(); return }
                 directory = service
+                let alerts = Task { await LocalAlerts.shared.listen(service, device: client.credentials.device) }
+                defer { alerts.cancel() }
                 for await update in service.updates {
                     guard !Task.isCancelled else { break }
                     switch update {
@@ -126,6 +128,7 @@ import LatticeKit
                     case .list(let edits):
                         rooms.apply(edits)
                         ensureSelection()
+                        LocalAlerts.shared.route()
                     }
                 }
             } catch {
@@ -144,6 +147,7 @@ import LatticeKit
             await directory?.stop()
             do {
                 try await account.logout()
+                LocalAlerts.shared.clear()
             } catch {
                 notice = "Couldn’t sign out on the server. Reconnect and try again."
                 await directory?.start()

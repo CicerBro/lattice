@@ -266,6 +266,7 @@ package final class DirectorySync: Sendable {
     private let spaces: SpaceService
     private let spaceTask: TaskHandle
     private let projections: Task<Void, Never>
+    package let alerts: AsyncStream<RoomAlert>
     package let updates: AsyncStream<SyncChange>
 
     fileprivate init(_ client: Client) async throws {
@@ -291,6 +292,9 @@ package final class DirectorySync: Sendable {
                 if !Task.isCancelled { sink.yield(.list(edits)) }
             }
         }
+        let (alerts, sender) = AsyncStream<RoomAlert>.makeStream(bufferingPolicy: .bufferingNewest(64))
+        self.alerts = alerts
+        await client.registerNotificationHandler(listener: Incoming(user: try client.userId(), sink: sender))
         await service.start()
     }
 

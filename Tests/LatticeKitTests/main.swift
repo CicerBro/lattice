@@ -108,6 +108,21 @@ func verify() async throws {
         }
     }
     require(inbox.contains { $0.id == room && $0.unread > 0 && $0.mentions > 0 }, "encrypted unread and mention counts")
+    let notified = await withTaskGroup(of: Bool.self) { tasks in
+        tasks.addTask {
+            for await alert in second.alerts where alert.event == target {
+                return alert.room == room && alert.mention
+            }
+            return false
+        }
+        tasks.addTask {
+            try? await Task.sleep(for: .seconds(8))
+            return false
+        }
+        defer { tasks.cancelAll() }
+        return await tasks.next() ?? false
+    }
+    require(notified, "Matrix notification for encrypted mention")
     try await reader.read(through: target, share: false)
     for await change in second.updates {
         guard case let .list(diff) = change else { continue }

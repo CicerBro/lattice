@@ -56,13 +56,15 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     let suite = "local.Lattice.test." + UUID().uuidString
     guard let store = UserDefaults(suiteName: suite) else { exit(36) }
     let test = Preferences(store: store)
-    guard test.theme == .dark, !test.publicReceipts, test.showRoomAvatars, test.showTopics else { exit(21) }
+    guard test.theme == .dark, test.alerts == .off, !test.publicReceipts, test.showRoomAvatars, test.showTopics else { exit(21) }
+    test.alerts = .mentions
+    test.publicReceipts = true
     test.theme = .light
     test.showRoomAvatars = false
     test.showTopics = false
     let restored = Preferences(store: store)
     store.removePersistentDomain(forName: suite)
-    guard restored.theme == .light, !restored.showRoomAvatars, !restored.showTopics else { exit(37) }
+    guard restored.theme == .light, restored.alerts == .mentions, restored.publicReceipts, !restored.showRoomAvatars, !restored.showTopics else { exit(37) }
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
@@ -116,6 +118,11 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
 
 private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) async {
     let start = footprint()
+    for _ in 0..<30 {
+        content.layoutSubtreeIfNeeded()
+        if content.find(NSTableView.self)?.numberOfRows == chat.posts.count + 1 { break }
+        try? await Task.sleep(for: .milliseconds(100))
+    }
     guard let list = content.find(NSTableView.self),
           let index = chat.posts.firstIndex(where: { $0.reactions.count > 0 }),
           let message = list.view(atColumn: 0, row: index + 1, makeIfNecessary: true) as? MessageCell
@@ -184,6 +191,7 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     print("PASS Return sends a file and its timeline button requests the correct download")
     chat.chooseSpace("music")
     guard chat.filtered.count == 2, chat.current?.id == "music" else { exit(27) }
+    await checkActivity(chat, table: list)
     chat.chooseSpace(nil)
     guard chat.filtered.count == chat.rooms.count else { exit(28) }
     print("PASS attach without caption and select Spaces")

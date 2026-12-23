@@ -17,6 +17,9 @@ enum Theme: String, CaseIterable {
     var showRoomAvatars: Bool {
         didSet { defaults?.set(showRoomAvatars, forKey: "showRoomAvatars") }
     }
+    var alerts: AlertMode {
+        didSet { defaults?.set(alerts.rawValue, forKey: "alerts") }
+    }
     var publicReceipts: Bool {
         didSet { defaults?.set(publicReceipts, forKey: "publicReceipts") }
     }
@@ -31,6 +34,7 @@ enum Theme: String, CaseIterable {
     }
 
     init(store: UserDefaults? = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil ? .standard : nil) {
+        alerts = AlertMode(rawValue: store?.string(forKey: "alerts") ?? "") ?? .off
         publicReceipts = store?.bool(forKey: "publicReceipts") ?? false
         showRoomAvatars = store?.object(forKey: "showRoomAvatars") as? Bool ?? true
         showTopics = store?.object(forKey: "showTopics") as? Bool ?? true
@@ -144,6 +148,7 @@ struct PreferencesView: View {
                                            description: Text("Sign in from the main window to see account details."))
                 }
             case .activity:
+                AlertSettings(preferences: preferences)
                 Section("Read receipts") {
                     Toggle("Share read receipts", isOn: $preferences.publicReceipts)
                         .toggleStyle(.switch)

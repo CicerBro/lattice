@@ -1,10 +1,16 @@
 import SwiftUI
+import UserNotifications
 import LatticeKit
 
 @main
 struct LatticeApp: App {
     @ViewState private var preferences = Preferences()
     @ViewState private var chat = Chat()
+    init() {
+        if ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil {
+            UNUserNotificationCenter.current().delegate = LocalAlerts.shared
+        }
+    }
     var body: some Scene {
         Window("Lattice", id: "main") {
             Root(chat: chat)
@@ -68,6 +74,9 @@ struct Mark: View {
 }
 
 struct Root: View {
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.appearsActive) private var active
+    @Environment(Preferences.self) private var preferences
     @Bindable var chat: Chat
     var body: some View {
         VStack(spacing: 0) {
@@ -79,6 +88,13 @@ struct Root: View {
         }
         .background(Ink.canvas)
         .tint(Ink.accent)
+        .onAppear {
+            LocalAlerts.shared.chat = chat
+            LocalAlerts.shared.preferences = preferences
+            LocalAlerts.shared.openWindow = openWindow
+        }
+        .onChange(of: active, initial: true) { _, value in LocalAlerts.shared.viewingChat = value }
+        .onDisappear { LocalAlerts.shared.viewingChat = false }
         .overlay { if GridOverlay.enabled { GridOverlay() } }
         .sheet(isPresented: $chat.recoveryOpen) { Recovery(chat: chat) }
     }

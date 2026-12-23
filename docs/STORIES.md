@@ -107,7 +107,9 @@ Status: done
 
 ### S-19 Notifications
 UX: Opt into macOS notifications for new messages or mentions. Open the correct room from a notification.
-Status: doing
+- [self] Receive a Matrix notification for a real encrypted mention. Check focus, preferences, duplicates and routing using a preview.
+- [manual] Allow notifications in macOS, send a mention from another client and click its banner.
+Status: done
 
 ## Proposed milestones
 
