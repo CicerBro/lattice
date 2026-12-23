@@ -1,0 +1,28 @@
+# Lattice
+A lightweight desktop client for a single Matrix account. Lattice is a working name.
+
+## Replaces
+A browser tab running Cinny.
+
+## Main jobs
+1. Sign in once and resume on the same Matrix device.
+2. Switch between joined rooms and scroll back without losing position.
+3. Exchange text in encrypted conversations.
+
+## Data
+The Matrix Rust SDK owns crypto, events and SQLite state. Keychain stores the session and database passphrase. Keep one live conversation and lightweight room summaries in Swift.
+
+## Shape
+One macOS 26+ window, SwiftUI navigation, AppKit timeline and composer, internet access to the chosen homeserver.
+
+## System hooks
+Keychain, keyboard navigation and native text selection.
+
+## Reference
+Discord screenshot supplied in chat, Cinny navigation.
+
+## Look
+Dark compact chat with a rail, room list, flat timeline and inset composer. Preserve space for reading.
+
+## Not in version one
+Calls, multi-account switching, media uploads, administration and full Space hierarchies.
