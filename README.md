@@ -6,7 +6,7 @@
 
 ## Lightweight by design
 
-Lattice uses native Mac controls and the Matrix Rust SDK. It keeps one conversation active at a time and skips the Chromium browser processes used by [Electron apps](https://www.electronjs.org/docs/latest/tutorial/process-model).
+Lattice runs natively on your Mac to keep chat fast and avoid Electron’s extra RAM overhead.
 
 In a local test of Lattice 0.7.0 on Apple silicon, **RAM use averaged 114 MB** across five checkpoints during 500 room switches. For 95% of switches, the app received the first message data in **under 79 ms**. Memory can briefly spike higher, especially at launch. [See the measurements](DEVELOPMENT.md#performance-measurements).
 
@@ -22,9 +22,11 @@ In a local test of Lattice 0.7.0 on Apple silicon, **RAM use averaged 114 MB** a
 
 ## Get started
 
-Lattice is in development and requires **macOS 26 or later**. [Build it on your Mac](DEVELOPMENT.md#build-and-launch), then choose **Explore local preview** to try it without an account.
+Lattice requires **macOS 26 or later**. The first download will be available on [GitHub Releases](https://github.com/CicerBro/lattice/releases).
 
-To sign in, enter your Matrix server address, username and password. Your server needs to support password login and Sliding Sync.
+Once it’s available, open the DMG or unzip the ZIP file, then drag **Lattice** into your **Applications** folder.
+
+Open Lattice and choose **Explore local preview** to try it without an account. To sign in, enter your Matrix server address, username and password. Your server needs to support password login and Sliding Sync.
 
 **Missing older encrypted messages?** Keep your other device signed in. Open **Settings → Account** to verify this Mac or [restore your history with a recovery key](DEVELOPMENT.md#device-verification-and-recovery).
 
