@@ -59,6 +59,7 @@ struct Workspace: View {
             recent.append(value)
             if recent.count > 3 { recent.removeFirst() }
         }
+        .sheet(item: $chat.hub) { RoomHub(chat: chat, initial: $0) }
         .sheet(item: $chat.change) { MessageChangeSheet(chat: chat, change: $0) }
         .alert("Sign out of Matrix?", isPresented: $confirmLogout) {
             Button("Sign out", role: .destructive) { Task { await chat.end() } }

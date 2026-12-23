@@ -2,6 +2,14 @@ import LatticeKit
 import SwiftUI
 
 extension Chat {
+    func openWhenJoined(_ id: String) {
+        pendingRoom = id
+        guard rooms.contains(where: { $0.id == id }) else { return }
+        pendingRoom = nil
+        filter = ""
+        select(id)
+    }
+
     func toggleFavourite(_ id: String) {
         let value = !pinned.contains(id)
         if preview {

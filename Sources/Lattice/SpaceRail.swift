@@ -36,6 +36,19 @@ struct SpaceRail: View {
                         .frame(width: 40, height: 40)
                         .background(Ink.box, in: RoundedRectangle(cornerRadius: 12))
                 }.pointerStyle(.link).help("Starred rooms").accessibilityLabel("Starred rooms")
+                Button { chat.hub = chat.invitations.isEmpty ? .direct : .invites } label: {
+                    Image(systemName: "plus").font(.title2).foregroundStyle(Ink.accent)
+                        .frame(width: 40, height: 40)
+                        .background(Ink.box, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if !chat.invitations.isEmpty {
+                        UnreadBadge(count: UInt64(chat.invitations.count), mention: true)
+                            .accessibilityLabel("Pending invitations").allowsHitTesting(false)
+                    }
+                }
+                .pointerStyle(.link).help("Rooms and invitations (⌘N)")
+                .keyboardShortcut("n").accessibilityLabel("Rooms and invitations")
             }.padding(.vertical, 8)
         }.scrollIndicators(.hidden).frame(width: 68)
     }

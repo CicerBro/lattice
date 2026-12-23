@@ -13,6 +13,9 @@ import LatticeKit
     var spaceID: String?
     var space: Community? { spaces.first { $0.id == spaceID } }
     var rooms = [Channel]()
+    var invitations = [Channel]()
+    var hub: RoomTask?
+    @ObservationIgnored var pendingRoom: String?
     var selected: String? {
         didSet {
             if oldValue != selected {
@@ -118,6 +121,7 @@ import LatticeKit
             do {
                 let service = try await client.sync()
                 guard !Task.isCancelled else { await service.stop(); return }
+                var entries = [Channel]()
                 directory = service
                 let alerts = Task { await LocalAlerts.shared.listen(service, device: client.credentials.device) }
                 defer { alerts.cancel() }
@@ -130,9 +134,14 @@ import LatticeKit
                         if space == nil { spaceID = nil }
                         ensureSelection()
                     case .list(let edits):
-                        rooms.apply(edits)
+                        entries.apply(edits)
+                        invitations = entries.filter(\.invited)
+                        rooms = entries.filter { !$0.invited && !$0.isSpace }
                         pinned = Set(rooms.lazy.filter(\.favourite).map(\.id))
                         ensureSelection()
+                        if let pendingRoom, rooms.contains(where: { $0.id == pendingRoom }) {
+                            openWhenJoined(pendingRoom)
+                        }
                         LocalAlerts.shared.route()
                     }
                 }
@@ -176,6 +185,9 @@ import LatticeKit
         spaces = []
         spaceID = nil
         rooms = []
+        invitations = []
+        pendingRoom = nil
+        hub = nil
         posts = []
         selected = nil
         history = [:]
@@ -315,6 +327,10 @@ import LatticeKit
         notice = nil
         connection = "Local preview"
         rooms = Sample.rooms
+        var invite = Channel("brunch", "Weekend brunch")
+        invite.invited = true
+        invite.inviter = "@mira:studio.local"
+        invitations = [invite]
         for i in rooms.indices {
             switch rooms[i].id {
             case "announcements": rooms[i].unread = 4

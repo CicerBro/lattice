@@ -1,0 +1,28 @@
+import LatticeKit
+import Foundation
+
+private func changed(_ sync: DirectorySync, entries: inout [Channel], id: String,
+                     invited: Bool) async throws -> Channel {
+    for await item in sync.updates {
+        guard case let .list(diff) = item else { continue }
+        entries.apply(diff)
+        if let room = entries.first(where: { $0.id == id && $0.invited == invited }) { return room }
+    }
+    throw Problem.noRoom
+}
+
+func checkRooms(_ sync: DirectorySync, entries: inout [Channel], recipient: Account, creator: Account) async throws {
+    let user = recipient.credentials.user
+    let privateID = try await creator.makeRoom(name: "Book club", invite: user)
+    _ = try await changed(sync, entries: &entries, id: privateID, invited: true)
+    try await recipient.respond(privateID, accept: false)
+    print("PASS private room creation and decline")
+    let direct = try await creator.directChat(with: user)
+    let invitation = try await changed(sync, entries: &entries, id: direct, invited: true)
+    require(invitation.invited, "direct chat invitation")
+    try await recipient.respond(direct, accept: true)
+    _ = try await changed(sync, entries: &entries, id: direct, invited: false)
+    require(try await recipient.open(direct).encrypted, "direct chat encrypted after accepting")
+    require(try await creator.directChat(with: user) == direct, "reuse existing direct chat")
+    try await recipient.leave(direct)
+}

@@ -1,0 +1,136 @@
+import LatticeKit
+import SwiftUI
+
+enum RoomTask: String, CaseIterable, Identifiable {
+    var id: String { rawValue }
+    case direct = "Direct chat", create = "Create room", join = "Join room", invites = "Invitations"
+
+    var hint: String {
+        switch self {
+        case .direct: "@name:example.org"
+        case .create: "Room name"
+        case .join: "#alias:example.org or !room:example.org"
+        case .invites: ""
+        }
+    }
+
+    var action: String {
+        switch self {
+        case .direct: "Start chat"
+        case .create: "Create"
+        case .join: "Join"
+        case .invites: ""
+        }
+    }
+}
+
+struct RoomHub: View {
+    let chat: Chat
+    @Environment(\.dismiss) private var dismiss
+    @ViewState private var task: RoomTask
+    @ViewState private var input = ""
+    @ViewState private var working = false
+    @ViewState private var error: String?
+    @FocusState private var focused: Bool
+
+    init(chat: Chat, initial: RoomTask) {
+        self.chat = chat
+        _task = ViewState(initialValue: initial)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Rooms and chats").font(.title2.bold())
+            Picker("Action", selection: $task) {
+                ForEach(RoomTask.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden()
+            if task == .invites {
+                invitations
+            } else {
+                TextField(task.hint, text: $input).focused($focused)
+                    .textFieldStyle(.roundedBorder).controlSize(.large)
+                if task != .join {
+                    Label(task == .direct ? "Open an encrypted chat or invite this person to a new one." :
+                          "This room will be private and encrypted.", systemImage: "lock.fill")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if chat.preview { Text("Local preview only. No invitations will be sent.").foregroundStyle(.secondary) }
+            if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            HStack {
+                if working { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                if task != .invites {
+                    Button(task.action) { perform() }.keyboardShortcut(.defaultAction)
+                        .disabled(value.isEmpty)
+                }
+            }
+        }
+        .onAppear { focused = true }
+        .onChange(of: task) { _, _ in input = ""; error = nil; focused = true }
+        .padding(24).frame(width: 520).disabled(working).interactiveDismissDisabled(working)
+    }
+
+    private var value: String { input.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    @ViewBuilder private var invitations: some View {
+        if chat.invitations.isEmpty {
+            Text("No pending invitations").foregroundStyle(.secondary).frame(height: 60)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(chat.invitations) { invite in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(invite.title).bold().lineLimit(1)
+                                Text(invite.inviter ?? invite.id).font(.caption).lineLimit(1)
+                                    .truncationMode(.middle).foregroundStyle(.secondary).help(invite.id)
+                            }
+                            Spacer()
+                            Button("Decline") { perform(invite, accept: false) }
+                            Button("Accept") { perform(invite) }.buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }.frame(height: min(224, CGFloat(chat.invitations.count) * 56))
+        }
+    }
+
+    private func perform(_ invite: Channel? = nil, accept: Bool = true) {
+        if (task == .direct && (!value.hasPrefix("@") || !value.contains(":"))) ||
+            (task == .join && !value.hasPrefix("#") && !value.hasPrefix("!")) {
+            error = "Enter a full Matrix address such as \(task.hint)."
+            return
+        }
+        working = true
+        error = nil
+        Task {
+            defer { working = false }
+            do {
+                let id: String
+                if let account = chat.account {
+                    switch task {
+                    case .direct: id = try await account.directChat(with: value)
+                    case .create: id = try await account.makeRoom(name: value)
+                    case .join: id = try await account.join(value)
+                    case .invites:
+                        guard let invite else { return }
+                        try await account.respond(invite.id, accept: accept)
+                        id = invite.id
+                    }
+                    guard chat.account === account else { return }
+                } else if chat.preview {
+                    id = invite?.id ?? UUID().uuidString
+                    chat.invitations.removeAll { $0.id == id }
+                    if accept { chat.rooms.append(Channel(id, invite?.title ?? value)) }
+                } else { return }
+                if accept {
+                    if invite?.isSpace == true { chat.chooseSpace(id) }
+                    else { chat.openWhenJoined(id) }
+                    dismiss()
+                }
+            } catch { self.error = "Couldn’t complete that request. Check the address, permissions and connection." }
+        }
+    }
+}

@@ -138,12 +138,12 @@ Status: done
 ### S-24 Invitations and conversations
 UX: Use the plus button to accept or decline invitations, start encrypted direct chats and create or join rooms.
 - [self] Test membership, invitation responses and direct room reuse on loopback.
-Status: doing
+Status: done
 
 ### S-25 Room management
 UX: Use room details to rename a room, change its topic, invite someone or confirm leaving.
 - [self] Check metadata and membership changes on the server.
-Status: todo
+Status: doing
 
 ### S-26 Nested Spaces
 UX: Navigate children from a parent Space, return to its parent and see only relevant rooms.

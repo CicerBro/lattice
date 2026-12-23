@@ -50,9 +50,15 @@ private func project(_ rooms: [Room]) async -> [Channel] {
 
 private func project(_ room: Room) async -> Channel {
     guard let info = try? await room.roomInfo() else {
-        return Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
+        var row = Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
+        row.invited = room.membership() == .invited
+        row.isSpace = room.isSpace()
+        return row
     }
     var channel = Channel(info.id, info.displayName ?? info.rawName ?? info.id, info.topic ?? "", avatar: info.avatarUrl)
+    channel.invited = info.membership == .invited
+    channel.inviter = info.inviter?.userId
+    channel.isSpace = info.isSpace
     channel.favourite = info.isFavourite
     channel.unread = info.numUnreadMessages
     channel.mentions = info.numUnreadMentions
@@ -282,7 +288,7 @@ package final class DirectorySync: Sendable {
         state = service.state(listener: listener)
         let rooms = try await service.roomListService().allRooms()
         result = rooms.entriesWithDynamicAdapters(pageSize: 500, listener: listener)
-        _ = result.controller().setFilter(kind: .all(filters: [.joined, .nonSpace]))
+        _ = result.controller().setFilter(kind: .any(filters: [.invite, .all(filters: [.joined, .nonSpace])]))
         spaces = await client.spaceService()
         spaceTask = await spaces.subscribeToSpaceFilters(listener: listener)
         projections = Task {

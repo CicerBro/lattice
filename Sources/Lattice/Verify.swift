@@ -68,9 +68,15 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "find", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
+        for page in ["login", "rooms", "hub", "invites", "find", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
+            if page == "hub" || page == "invites" {
+                let form = RoomHub(chat: chat, initial: page == "hub" ? .direct : .invites)
+                surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
             if page == "find" {
                 chat.find = RoomFind()
                 chat.find?.query = "HILLS"
@@ -124,7 +130,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
                 exit(33)
             }
             capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
-            if page == "edit" || page == "comparison" { surface.removeFromSuperview() }
+            if ["edit", "comparison", "hub", "invites"].contains(page) { surface.removeFromSuperview() }
             if page == "shortcuts" {
                 surface.window?.close()
                 window.makeKeyAndOrderFront(nil)
