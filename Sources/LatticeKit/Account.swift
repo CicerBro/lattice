@@ -29,10 +29,11 @@ package struct Credentials: Codable, Sendable {
 }
 
 package actor Vault {
-    package init() {}
+    private let service: String
+    package init(service: String = "local.matrixmacos.Lattice") { self.service = service }
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "local.matrixmacos.Lattice",
+         kSecAttrService as String: service,
          kSecAttrAccount as String: "current"]
     }
 

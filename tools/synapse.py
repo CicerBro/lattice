@@ -3,6 +3,7 @@ import os, pathlib, secrets, subprocess, sys, tempfile, time
 import requests, yaml
 
 binary = pathlib.Path(sys.argv[1]).resolve()
+app = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
 port = 18447
 base = f"http://127.0.0.1:{port}"
 api = base + "/_matrix/client/v3/"
@@ -51,6 +52,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert any(e["type"]=="m.room.encrypted" for e in events)
         assert not any(e["type"]=="m.room.message" for e in events)
         print("PASS server saw ciphertext")
+        if app:
+            with tempfile.TemporaryDirectory(dir="/tmp") as scratch:
+                subprocess.run([app, "--sync-benchmark"], check=True, timeout=100,
+                               env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room,
+                                        TEST_HISTORY=history, APP_SNAPSHOT=scratch))
     finally:
         server.terminate()
         server.wait(timeout=15)

@@ -1,7 +1,10 @@
 #!/bin/zsh
-# Runs the in-app self-test against a fresh store in /tmp. Exit code 0 when every check passed.
-set -u
-rm -rf ~/Library/Saved\ Application\ State/local.matrixmacos.Lattice.savedState
-store=/tmp/Lattice-self.store
-rm -f $store $store-shm $store-wal
-APP_STORE=$store ~/Applications/Lattice.app/Contents/MacOS/Lattice --selftest
+set -euo pipefail
+cd "${0:A:h:h}"
+swift build -c release --product Checks
+checks="$(swift build -c release --show-bin-path)/Checks"
+if [[ "${1:-}" == --live ]]; then
+    uv run --python 3.12 --with 'matrix-synapse==1.167.1' python tools/synapse.py "$checks" "$HOME/Applications/Lattice.app/Contents/MacOS/Lattice"
+else
+    "$checks"
+fi
