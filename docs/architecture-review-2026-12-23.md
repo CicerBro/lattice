@@ -20,6 +20,14 @@ The largest Swift source is Chat.swift at 315 lines. The SDK boundary remains in
 
 The verification state machine lives in LatticeKit and runs in both the app and Checks. The two-device test exercises rejection, stale confirmation, retry and success through this interface. The app owns the confirmation UI and never computes verification data. No new module split is needed. Verify.swift now spans about 300 lines. Split snapshot capture from the benchmarks when adding more screens.
 
+## Milestone 4 check-in
+
+DirectorySync keeps the ordered room edits separate from the bounded notification stream. The listener projects room metadata and flags without keeping events alive. ReadingPosition owns the focus and scrolling checks, and Chat verifies the room and event before sending receipts. The SDK handles the actual backup import and timeline retry. No urgent structural change emerged.
+
+### Split directory and conversation listeners [Worth exploring]
+
+Streams.swift has grown to 322 lines. Directory updates now run a serial projection task, while timeline changes remain synchronous. Move the two listener families to separate files before adding nested Spaces, keeping the current package interface and ordered edit tests. Compare loopback selection latency and memory after the move. Sharing one listener abstraction would hide the different backpressure requirements.
+
 ## Recommendation
 
 Keep the current interfaces for this release. Move to RoomDraft before adding multiple files or persistent drafts. The present code has one attachment per message and passes the existing room-switch tests.

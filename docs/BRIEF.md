@@ -9,6 +9,7 @@ A browser tab running Cinny.
 2. Browse Spaces, switch between joined rooms and scroll back without losing position.
 3. Exchange text, replies, emoji reactions and attachments in encrypted conversations.
 4. Verify another session and recover backed-up message keys.
+5. Find unread conversations and mentions, control receipt sharing and opt into notifications.
 
 ## Data
 The Matrix Rust SDK owns crypto, events and SQLite state. Keychain stores the session and database passphrase. Keep one live conversation and lightweight room summaries in Swift.
@@ -17,7 +18,7 @@ The Matrix Rust SDK owns crypto, events and SQLite state. Keychain stores the se
 One macOS 26+ window, SwiftUI navigation, AppKit timeline and composer, internet access to the chosen homeserver.
 
 ## System hooks
-Keychain, keyboard navigation and native text selection.
+Keychain, keyboard navigation, native text selection and Notification Center.
 
 ## Reference
 Discord screenshot supplied in chat, Cinny navigation.

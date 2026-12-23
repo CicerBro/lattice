@@ -6,6 +6,12 @@ The original launch peaks were 335, 338 and 358 MiB. One 302 MiB sample included
 
 Deferring the full-window login gradient while resuming a session reduced startup peaks to 284, 307 and 301 MiB in the trial. Disabling popover animation had little effect on interaction peaks, so the change to popovers was reverted. In the retained build a mixed run reached 283 MiB at launch and 421 MiB during interaction, ending at 87 MiB. The room-only run reached 259 MiB during switching and settled at 84 MiB. The categories indicate transient graphics allocations. Further work is needed to isolate specific surfaces and assess longer-term heap growth.
 
+## Milestone 4 loopback run
+
+The release build with activity indicators, receipts and the Matrix notification listener used 96 MiB after five seconds, 101 MiB after 100 switches, 102 MiB after 250 and 109 MiB after 500. It measured 113 MiB three seconds later. The 95th percentile from selection to first model update was 66.0 ms. This run sampled every 50 switches and used a small local account. It cannot exclude shorter peaks between samples. The native notification permission prompt and banners were excluded.
+
+The final preview check measured 65 MiB initially, 82 MiB after 100 switches and 87 MiB after scrolling through 1,135 rows. The synchronous scroll and layout p95 was 2.39 ms. This check simulates focus on the real table to test read timing without depending on which app is active.
+
 # Milestone 3 measurements
 
 The release build used the same local setup described below. The new fixture adds several devices, cross-signing, encrypted key backup, history recovery and two verification flows. The app listens for verification requests during the benchmark. The Account screenshot was taken after the last sample.

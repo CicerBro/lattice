@@ -10,6 +10,9 @@ Choose **Explore local preview** to try the interface offline. Preview messages 
 
 - Dark is the default. Click the gear or press **⌘,** to open Settings. Appearance controls theme, room avatars and topics. Changes apply immediately and persist across launches.
 - Select a Space in the left rail to see its joined rooms. The Lattice icon shows all rooms. Spaces appear in a flat list. Matrix avatars load on demand, with initials when a profile image is unavailable.
+- Gray counts show unread messages. Red counts show mentions. A Space with unread rooms shows a dot or its total mentions.
+- Open **Settings → Activity** for notifications and read receipts. By default, read positions sync privately when you pause at the bottom of a foreground conversation. Enable sharing to send public receipts.
+- Notifications default to off. Choose **Mentions only** or **All allowed messages** and grant macOS permission. Lattice uses Matrix push rules while running, skips the focused room and shows the room name without message text. Click a notification to open its room.
 - Press ⌘K to filter rooms, then choose a result.
 - Click a star in a room header to add it to the session's starred list.
 - Click the composer and press Return to send or Shift-Return for a newline.
@@ -27,13 +30,15 @@ Open **Settings → Account** to check this device and whether the homeserver ha
 2. Compare all seven emoji or all three numbers, in order, on both screens. If anything differs, select **Don’t Match**. Confirm on both devices only when the sequences agree.
 3. Check the device status. A successful comparison and a verified device status are separate SDK signals. See the [Matrix verification specification](https://spec.matrix.org/latest/client-server-api/#short-authentication-string-sas-verification) for details.
 
+A fresh password login can leave both rooms and direct messages missing old keys. Keep any working sessions signed in. Verify with a trusted session or use the existing recovery key. Lattice retries decryption in the open timeline after verification or recovery. **Retry** checks again as keys arrive. A new backup cannot restore keys that all devices have already lost.
+
 On a verified device with recovery disabled and no existing server backup, **Set Up Recovery** creates a key. Save it securely before dismissing the sheet. Choose **Use Recovery Key** to restore backed-up history on a new device. Lattice does not reset an existing identity or replace a backup. A server that requires additional authentication to create a signing identity may need setup in another Matrix client.
 
 ## Local data
 
 A separate UUID directory in `~/Library/Application Support/Lattice` holds the SDK's SQLite stores. The SDK receives a random passphrase. Keychain stores the session and passphrase. Passwords and recovery keys are not saved by the app. Drafts and starred room choices are in memory. Signing out asks the homeserver to revoke this device and removes local data. Keep another verified client and a saved recovery method before signing out.
 
-This is a development build. Ad hoc signing can cause macOS to request Keychain permission again after a rebuild. It has not been notarized. QR verification, notifications, Space administration, calls and persistent favourites remain outside this milestone.
+This is a development build. Ad hoc signing can cause macOS to request Keychain permission again after a rebuild. It has not been notarized. QR verification, Space administration, calls and persistent favourites remain outside this milestone.
 
 ## Reproduce the checks
 
@@ -47,6 +52,6 @@ tools/grid-lint.sh
 tools/snap.sh
 ```
 
-The check target is an executable so it can also run with a toolchain lacking Swift Testing. The live check requires uv, port 18447 on loopback, and the installed build. It creates an ephemeral Synapse instance with two disposable users and an isolated Keychain item. It exercises session restoration, real encrypted delivery, server-side event type, history, Space membership, avatar thumbnails, reaction updates, attachment transfers, recovery of old messages on a new device, rejection and acceptance of a verification request, and switching in the installed app. Set `LONG_RUN=1` for 500 switches. A fresh macOS installation may need Rust to build Synapse.
+The check target is an executable so it can also run with a toolchain lacking Swift Testing. The live check requires uv, port 18447 on loopback, and the installed build. It creates an ephemeral Synapse instance with two disposable users and an isolated Keychain item. It exercises session restoration, real encrypted delivery, mentions and notification events, private and public receipts, server-side event type, history, Space membership, avatar thumbnails, reaction updates, attachment transfers, recovery of old messages on a new device, rejection and acceptance of a verification request, and switching in the installed app. Set `LONG_RUN=1` for 500 switches. A fresh macOS installation may need Rust to build Synapse.
 
 The snapshot script uses local samples and prints the temporary output directory. It runs the layout checker and starts a separate process to test the composer, scrolling and memory. See [measurements](docs/PERFORMANCE.md).

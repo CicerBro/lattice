@@ -6,6 +6,8 @@ Swift Package Manager builds two executables. Both depend on LatticeKit, which a
 
 Account manages login, restoration and the Matrix client. Vault stores session credentials and the database passphrase in Keychain. DirectorySync owns the room and Space subscriptions. Conversation opens an SDK timeline, sends messages and toggles reactions. SDK listener callbacks project events into Sendable values before yielding them to AsyncStream. The ordered edit arrays preserve SDK offsets, including hidden events.
 
+DirectorySync projects room summaries in order so async unread counts stay aligned with indexed room edits. A separate bounded stream holds up to 64 Matrix notification events with room metadata and flags. No message text or raw events cross that stream. Conversation retries only the missing sessions in the loaded timeline after recovery.
+
 Attachment retains a local file URL or the SDK media source description. Encrypted media descriptions can contain decryption keys. Keep them out of logs. The SDK handles encrypted transfers. ImageIO reads image dimensions and downsamples thumbnails outside the UI target.
 
 DeviceCheck owns the Matrix verification controller and filters incoming requests to the signed-in user. Verification applies its events on the main actor. Only an explicit match for the current comparison can approve a request. The SDK supplies both the verification sequence and the independent device trust state. DeviceSecurity checks the server for a backup before enabling recovery. The recovery key stays in the setup sheet until the user confirms saving it.
@@ -13,6 +15,8 @@ DeviceCheck owns the Matrix verification controller and filters incoming request
 ## Lattice
 
 SwiftUI owns navigation, Settings and the composer controls. Chat applies directory and timeline changes on the main actor. A generation token protects room changes against delayed responses. A room can retain its draft, reply and selected file while another room is open. Uploads keep their originating conversation until completion. Signing out clears drafts, cancels remaining uploads and replaces the account's image cache.
+
+ReadingPosition checks window focus, visibility, the bottom row and a 650 ms dwell before asking Chat to acknowledge the latest visible message. LocalAlerts consumes the notification stream for the active sync, remembers the last 128 event IDs and checks the receiving device before routing clicks. UserNotifications permission is requested in response to a setting change.
 
 AppKit reuses the table, message cells and text editor. Pictures coalesces requests by source and uses NSCache with a 32 MiB cost target and 512 entries per session. Views keep their displayed images. These limits exclude in-flight transfers and SDK storage.
 
