@@ -41,6 +41,7 @@ package struct Post: Identifiable, Equatable, Sendable {
     package let eventID: String?
     package var avatar: String?
     package var quote: Quote?
+    package var attachment: Attachment?
     package var reactions = [EmojiCount]()
     package var mentions: [String] = []
     package var readMarker = false

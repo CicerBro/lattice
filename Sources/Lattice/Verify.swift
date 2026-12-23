@@ -46,9 +46,15 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     guard preferences.theme == .dark else { exit(21) }
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "settings"] {
+        for page in ["login", "rooms", "attachment", "settings"] {
             var surface = content
+            if page == "attachment" {
+                let draft = URL(filePath: dir).appending(path: "Cover notes.txt")
+                guard (try? Data("Green hills".utf8).write(to: draft)) != nil else { exit(29) }
+                chat.files["general"] = draft
+            }
             if page == "settings" {
+                chat.files["general"] = nil
                 let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
                     timestamp: 0, windowNumber: window.windowNumber, context: nil,
                     characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!
@@ -62,6 +68,11 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
             try? await Task.sleep(for: .milliseconds(480))
             let content = surface
             content.layoutSubtreeIfNeeded()
+            if page == "attachment", let table = content.find(NSTableView.self),
+               table.bounds.height - table.visibleRect.maxY > 2 {
+                print("FAIL attachment obscures latest message")
+                exit(33)
+            }
             guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { exit(4) }
             content.cacheDisplay(in: content.bounds, to: bitmap)
             let path = "\(dir)/\(page)-\(dark ? "dark" : "light").png"
@@ -117,6 +128,26 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
         guard chat.posts.last?.reactions.isEmpty == true else { exit(25) }
         print("PASS toggle own reaction")
     }
+    chat.files["general"] = URL(filePath: "/System/Library/Desktop Pictures/Sonoma.heic")
+    try? await Task.sleep(for: .milliseconds(200))
+    pressReturn([])
+    guard let media = chat.posts.last?.attachment, media.isImage, chat.files["general"] == nil else { exit(26) }
+    try? await Task.sleep(for: .milliseconds(200))
+    guard let timeline = content.find(NSTableView.self),
+          let row = timeline.view(atColumn: 0, row: chat.posts.count, makeIfNecessary: true) as? MessageCell,
+          !row.media.isHidden else { print("FAIL media row"); exit(30) }
+    var requested: Attachment?
+    let save = row.media.download
+    row.media.download = { requested = $0 }
+    row.media.performClick(nil)
+    row.media.download = save
+    guard requested == media else { print("FAIL attachment save action"); exit(31) }
+    print("PASS Return sends a file and its timeline button requests the correct download")
+    chat.chooseSpace("music")
+    guard chat.filtered.count == 2, chat.current?.id == "music" else { exit(27) }
+    chat.chooseSpace(nil)
+    guard chat.filtered.count == chat.rooms.count else { exit(28) }
+    print("PASS attach without caption and select Spaces")
     for i in 0..<100 {
         chat.select(i.isMultiple(of: 2) ? "design" : "general")
         try? await Task.sleep(for: .milliseconds(18))
@@ -132,6 +163,17 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
         let row = table.rows(in: table.visibleRect).location
         return row > 0 && row <= chat.posts.count ? chat.posts[row-1].id : nil
     }
+    // AppKit rounds the clip origin to a backing pixel during a resize.
+    let reading = table.visibleRect.minY
+    chat.files["general"] = URL(filePath: "/tmp/example.txt")
+    try? await Task.sleep(for: .milliseconds(200))
+    guard abs(table.visibleRect.minY - reading) <= 1 / window.backingScaleFactor else {
+        print("FAIL attachment scroll position")
+        exit(32)
+    }
+    chat.files["general"] = nil
+    try? await Task.sleep(for: .milliseconds(200))
+    print("PASS attachment preserves position in history")
     for _ in 0..<3 {
         let original = anchor()
         await chat.older()

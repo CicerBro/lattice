@@ -12,6 +12,8 @@ final class MessageCell: NSView {
     let time = NSTextField(labelWithString: "")
     let body = NSTextField(wrappingLabelWithString: "")
     let excerpt = NSTextField(labelWithString: "")
+    let media = MediaButton()
+    var mediaHeight: CGFloat = 0
     let reactions = Reactions()
     let reactButton = NSButton(image: NSImage(systemSymbolName: "face.smiling",
                                               accessibilityDescription: "React")!, target: nil, action: nil)
@@ -80,6 +82,7 @@ final class MessageCell: NSView {
         super.init(frame: .zero)
         [avatar, author, time, body, excerpt, replyButton].forEach { addSubview($0) }
         excerpt.lineBreakMode = .byTruncatingTail
+        addSubview(media)
         addSubview(reactions)
         addSubview(reactButton)
         reactButton.target = reactions
@@ -116,6 +119,7 @@ final class MessageCell: NSView {
         marker = message.readMarker
         highlighted = message.sender != user && (message.quote?.sender == user || message.mentions.contains(user))
         canReply = message.eventID != nil
+        mediaHeight = message.attachment?.rowHeight ?? 0
         reactions.set(message.reactions)
         reactions.isHidden = message.reactions.isEmpty
         reactButton.isHidden = !hovering || !canReply
@@ -164,6 +168,7 @@ final class MessageCell: NSView {
         super.layout()
         let x: CGFloat = 70
         reactButton.frame = NSRect(x: bounds.width - 80, y: compact ? 0 : 12, width: 28, height: 24)
+        media.layoutMedia(bottom: bounds.height - (reactions.isHidden ? 8 : 40), available: max(80, bounds.width - 100))
         reactions.frame = NSRect(x: 72, y: bounds.height - 32, width: max(80, bounds.width - 100), height: 24)
         replyButton.frame = NSRect(x: bounds.width - 48, y: compact ? 0 : 12, width: 28, height: 24)
         excerpt.frame = NSRect(x: x + 20, y: 15, width: max(80, bounds.width - 148), height: 20)
@@ -175,6 +180,6 @@ final class MessageCell: NSView {
         author.frame = NSRect(x: x, y: 16 + offset, width: width, height: 24)
         time.frame = NSRect(x: x + width + 8, y: 20 + offset, width: max(0, bounds.width - x - width - 18), height: 20)
         let top: CGFloat = compact ? 0 : 39 + offset
-        body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92), height: max(20, bounds.height - top - (reactions.isHidden ? 0 : 32)))
+        body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92), height: max(20, bounds.height - top - mediaHeight - (reactions.isHidden ? 0 : 32)))
     }
 }

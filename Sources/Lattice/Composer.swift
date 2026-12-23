@@ -3,6 +3,7 @@ import SwiftUI
 struct Composer: NSViewRepresentable {
     let roomID: String
     let replyID: String?
+    let file: URL?
     @Binding var text: String
     let placeholder: String
     let send: () -> Void
@@ -39,7 +40,7 @@ struct Composer: NSViewRepresentable {
             editor.localUndo.removeAllActions()
             editor.string = ""
         }
-        if replyID != nil, editor.owner?.replyID != replyID {
+        if (replyID != nil && editor.owner?.replyID != replyID) || (file != nil && editor.owner?.file != file) {
             editor.window?.makeFirstResponder(editor)
         }
         editor.owner = self

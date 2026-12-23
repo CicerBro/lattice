@@ -184,7 +184,7 @@ struct Workspace: View {
                     }
             }.font(.system(size: 16)).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
             Divider()
-            MessageList(react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
+            MessageList(download: chat.download, react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
                 chat.replies[room.id] = quote
             }, posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {
                 Task { await chat.older() }
@@ -209,20 +209,7 @@ struct Workspace: View {
                 .background(Ink.selected, in: RoundedRectangle(cornerRadius: 8))
                 .padding(.horizontal, 8)
             }
-            HStack(spacing: 12) {
-                Composer(roomID: room.id, replyID: chat.replies[room.id]?.eventID, text: Binding(get: { chat.drafts[room.id] ?? "" },
-                                       set: { chat.drafts[room.id] = $0 }),
-                         placeholder: "Message #\(room.title)") { chat.send(room.id) }
-                Button { chat.send(room.id) } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 26))
-                }.disabled((chat.drafts[room.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .buttonStyle(.plain).foregroundStyle(Ink.accent).help("Send (Return)")
-            }
-            .disabled(!chat.preview && chat.active == nil)
-            .padding(.horizontal, 16).frame(height: 56)
-            .background(Ink.box, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.edge))
-            .padding(6) // grid: ok measured Discord geometry
+            MessageBox(chat: chat, room: room)
         }
     }
 }

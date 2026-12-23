@@ -71,7 +71,10 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     var post = Post(item.uniqueId().id, event.sender, name, body,
                     Date(timeIntervalSince1970: Double(event.timestamp) / 1000), status: status, eventID: eventID)
     if case .ready(_, _, let url, _, _) = event.senderProfile { post.avatar = url }
-    if case .message(let message) = content.kind { post.mentions = message.mentions?.userIds ?? [] }
+    if case .message(let message) = content.kind {
+        post.mentions = message.mentions?.userIds ?? []
+        post.attachment = Attachment(message.msgType)
+    }
     if let reply = content.inReplyTo {
         var quote = Quote(reply.eventId(), "", "Reply", "Original message unavailable")
         if case let .ready(original, sender, profile, _, _) = reply.event() {
@@ -104,7 +107,7 @@ private final class Events: TimelineListener {
 }
 
 package final class Conversation: Sendable {
-    private let timeline: Timeline
+    let timeline: Timeline
     package let encrypted: Bool
     package let updates: AsyncStream<[Edit<Post?>]>
     private let handle: TaskHandle

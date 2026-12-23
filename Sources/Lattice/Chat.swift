@@ -26,6 +26,8 @@ import LatticeKit
     }
     var posts = [Post]()
     var replies = [String: Quote]()
+    var files = [String: URL]()
+    var uploads = [String: Task<Void, Never>]()
     var drafts = [String: String]()
     var preview = false
     var busy = true
@@ -165,6 +167,9 @@ import LatticeKit
         posts = []
         selected = nil
         history = [:]
+        uploads.values.forEach { $0.cancel() }
+        files = [:]
+        uploads = [:]
         drafts = [:]
         replies = [:]
         pinned = []
@@ -260,14 +265,21 @@ import LatticeKit
     }
 
     func send(_ id: String) {
-        guard selected == id, let text = drafts[id],
+        guard selected == id, uploads[id] == nil else { return }
+        if let file = files[id] {
+            sendFile(file, room: id)
+            return
+        }
+        guard let text = drafts[id],
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               preview || active != nil else { return }
         let quote = replies.removeValue(forKey: id)
         drafts[id] = nil
         jump += 1
         if preview {
-            posts.append(Post(UUID().uuidString, user, "Robin", text, Date(), eventID: UUID().uuidString, quote: quote))
+            var post = Post(UUID().uuidString, user, "Robin", text, Date(), eventID: UUID().uuidString, quote: quote)
+            post.avatar = user
+            posts.append(post)
             history[id] = posts
         } else if let active, let account {
             Task {

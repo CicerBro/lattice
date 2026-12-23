@@ -119,6 +119,26 @@ func verify() async throws {
             }
         }
     }
+    for name in ["notes.txt", "sample.png"] {
+        let url = root.appending(path: name)
+        let bytes = name == "notes.txt" ? Data("Attachment test".utf8) :
+            try Data(contentsOf: URL(fileURLWithPath: "sample.png"))
+        try bytes.write(to: url)
+        try await writer.upload(url, caption: "Look here", replyingTo: target)
+        for await edits in reader.updates {
+            messages.apply(edits)
+            guard let post = messages.compactMap({ $0 }).first(where: { $0.attachment?.name == name }),
+                  let media = post.attachment else { continue }
+            require(post.text.contains("Look here") && post.quote?.eventID == target, "attachment caption and reply")
+            let copy = root.appending(path: "copy-" + name)
+            try await media.save(to: copy, account: b)
+            require(try Data(contentsOf: copy) == bytes, "encrypted byte-for-byte transfer of " + name)
+            if name == "sample.png" {
+                require(try await media.preview(account: b) != nil, "decrypted image preview")
+            }
+            break
+        }
+    }
     await first.stop()
     await second.stop()
     try await a.logout()

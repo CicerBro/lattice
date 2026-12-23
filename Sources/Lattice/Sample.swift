@@ -20,9 +20,9 @@ enum Sample {
             ("Jules", "Save me one of the night shots please 🌙"),
             ("Robin", "I’m at the big table by the windows. There’s a stack of envelopes here too."),
             ("Mira", "Perfect. Did we settle on a cover?"),
-            ("Jules", "I put the last two versions in #design. My vote is the harbour at dusk."),
-            ("Theo", "Same here. The reflections look like little brush strokes."),
-            ("Mira", "Harbour it is! I’ll let the printer know."),
+            ("Jules", "I put the last two versions in #design. My vote is the green hills."),
+            ("Theo", "Same here. The shadows look like little brush strokes."),
+            ("Mira", "Hills it is! I’ll let the printer know."),
             ("Mira", "Coffee before we start?"),
             ("Robin", "Yes please! ☕️")
         ] : [("Mira", "Welcome to #\(room.title)!"), ("Jules", room.topic + " 🎈")]
@@ -35,6 +35,10 @@ enum Sample {
             }
             var post = Post(id, pair.0 == "Robin" ? "@robin:studio.local" : pair.0.lowercased(), pair.0, pair.1,
                         Date().addingTimeInterval(Double(index - lines.count) * 120), eventID: id, quote: quote)
+            if room.id == "general" && index == 6 {
+                let photo = URL(filePath: "/System/Library/Desktop Pictures/Sonoma.heic")
+                if FileManager.default.fileExists(atPath: photo.path) { post.attachment = Attachment(local: photo) }
+            }
             if room.id == "general" && index == 7 {
                 post.reactions = [EmojiCount("❤️", 3, mine: true), EmojiCount("🔥", 2), EmojiCount("👍", 1)]
             }

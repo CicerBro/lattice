@@ -26,9 +26,6 @@ Choose a message, quote it, and send a reply.
 - [snap] Show a one-line excerpt and connector. Highlight a reply to the signed-in user.
 - [self] Check the reply event ID after decryption by another account.
 
-## Next
-Device verification, Space navigation, reactions, notifications and attachments.
-
 # Milestone 2
 
 ### S-06 Settings
@@ -54,5 +51,7 @@ Status: done
 
 ### S-10 Attachments
 UX: Use the plus button, review the file and press Return. Save downloads through a native panel.
+- [snap] Show an attached file above the caption field.
+- [self] Return sends an attachment and the timeline button chooses the same download.
 - [self] Images and files round-trip in encrypted chat.
-Status: doing
+Status: done

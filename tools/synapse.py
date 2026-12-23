@@ -44,6 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
             return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
         png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", 96, 96, 8, 2, 0, 0, 0))
                + chunk(b"IDAT", zlib.compress((b"\x00" + b"\x38\xaa\x88"*96)*96)) + chunk(b"IEND", b""))
+        pathlib.Path("sample.png").write_bytes(png)
         avatar = requests.post(base + "/_matrix/media/v3/upload", data=png,
                                headers={**a, "Content-Type":"image/png"}).json()["content_uri"]
         call("profile/@anna:localhost/avatar_url", {"avatar_url": avatar}, method="PUT")

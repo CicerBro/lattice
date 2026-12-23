@@ -1,7 +1,22 @@
 import SwiftUI
 import LatticeKit
 
+// Keep the newest message in view as a file or reply expands the composer.
+private final class TimelineScrollView: NSScrollView {
+    override func setFrameSize(_ newSize: NSSize) {
+        let table = documentView as? NSTableView
+        let follow = newSize.height < frame.height && table.map {
+            $0.bounds.height - $0.visibleRect.maxY < 2
+        } == true
+        super.setFrameSize(newSize)
+        if follow, let table, table.numberOfRows > 0 {
+            table.scrollRowToVisible(table.numberOfRows - 1)
+        }
+    }
+}
+
 struct MessageList: NSViewRepresentable {
+    let download: (Attachment) -> Void
     let react: (String, String) -> Void
     let pictures: Pictures
     let user: String
@@ -14,7 +29,7 @@ struct MessageList: NSViewRepresentable {
     func makeCoordinator() -> Driver { Driver() }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
+        let scroll = TimelineScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -43,6 +58,7 @@ struct MessageList: NSViewRepresentable {
 
     final class Driver: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         var posts = [Post]()
+        var download: ((Attachment) -> Void)?
         var react: ((String, String) -> Void)?
         var pictures = Pictures()
         var user = ""
@@ -64,6 +80,7 @@ struct MessageList: NSViewRepresentable {
         @objc func request() { load?() }
 
         func update(_ model: MessageList, _ table: NSTableView) {
+            download = model.download
             react = model.react
             pictures = model.pictures
             user = model.user
@@ -137,6 +154,7 @@ struct MessageList: NSViewRepresentable {
                 options: [.usesLineFragmentOrigin, .usesFontLeading],
                 attributes: [.font: MessageCell.font])
             return max(20, ceil(rect.height)) + (grouped(row-1) ? 5 : posts[row-1].quote == nil ? 50 : 74)
+                + (posts[row-1].attachment?.rowHeight ?? 0)
                 + (posts[row-1].reactions.isEmpty ? 0 : 32)
         }
 
@@ -150,6 +168,8 @@ struct MessageList: NSViewRepresentable {
             cell.configure(post, grouped(row-1), user)
             cell.portrait.load(cell.avatar.isHidden ? nil : post.avatar, from: pictures, radius: 20)
             cell.quotedPortrait.load(post.quote?.avatar, from: pictures, radius: 8)
+            cell.media.download = download
+            cell.media.configure(post.attachment, pictures: pictures)
             cell.reactions.toggle = { [weak self] key in
                 if let event = post.eventID { self?.react?(event, key) }
             }
