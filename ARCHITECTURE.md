@@ -1,0 +1,19 @@
+# Lattice architecture
+
+Swift Package Manager builds two executables. Both depend on LatticeKit, which alone imports MatrixRustSDK. The deployment target is macOS 26.
+
+## LatticeKit
+
+Account manages login, restoration and the Matrix client. Vault stores session credentials and the database passphrase in Keychain. DirectorySync owns the room and Space subscriptions. Conversation opens an SDK timeline, sends messages and toggles reactions. SDK listener callbacks project events into Sendable values before yielding them to AsyncStream. The ordered edit arrays preserve SDK offsets, including hidden events.
+
+Attachment retains a local file URL or the SDK media source description. Encrypted media descriptions can contain decryption keys. Keep them out of logs. The SDK handles encrypted transfers. ImageIO reads image dimensions and downsamples thumbnails outside the UI target.
+
+## Lattice
+
+SwiftUI owns navigation, Settings and the composer controls. Chat applies directory and timeline changes on the main actor. A generation token protects room changes against delayed responses. A room can retain its draft, reply and selected file while another room is open. Uploads keep their originating conversation until completion. Signing out clears drafts, cancels remaining uploads and replaces the account's image cache.
+
+AppKit reuses the table, message cells and text editor. Pictures coalesces requests by source and uses NSCache with a 32 MiB cost target and 512 entries per session. Views keep their displayed images. These limits exclude in-flight transfers and SDK storage.
+
+## Checks
+
+The Checks executable imports LatticeKit. A disposable Synapse instance exercises real SDK behavior. APP_SNAPSHOT selects the app's separate verification path for local fixtures, native controls and loopback performance measurements. Preview and snapshot modes bypass account restoration.

@@ -1,3 +1,23 @@
+# Milestone 2 measurements
+
+The final release run used the same Mac, toolchain and sampling method as milestone 1. The loopback server now includes a Space, an authenticated avatar and encrypted attachment and reaction traffic. The room selection timings include sync and model updates. The two milestones use different fixtures.
+
+| Sample | Physical footprint |
+| --- | ---: |
+| Five seconds after choosing the history room | 94 MiB |
+| 100 switches | 97 MiB |
+| 250 switches | 98 MiB |
+| 400 switches | 279 MiB |
+| 450 switches | 110 MiB |
+| 500 switches | 112 MiB |
+| Three seconds after switching | 111 MiB |
+
+Selection to first event took 56.0 ms at p95. Two preceding 500-switch runs finished at 104 and 108 MiB with p95 times of 59.0 and 59.9 ms. The high sample at 400 switches fell by 169 MiB before the next reading. The source of this transient allocation remains unknown. The samples are spaced 50 switches apart and can miss peaks.
+
+In a separate preview run, physical footprint started at 65 MiB, reached 76 MiB after 100 switches and measured 81 MiB after scrolling 1,135 messages. Synchronous scroll and layout time was 1.65 ms at p95. The test verifies both following the latest message and holding position while attaching a file in older history.
+
+Run `LONG_RUN=1 tools/selftest.sh --live` and `tools/snap.sh` after a release build. These tests use small local fixtures. Test a much larger image-heavy account and profile the transient allocations before setting a memory budget. The 32 MiB NSCache target applies only to cached decoded images.
+
 # Milestone 1 measurements
 
 Local arm64 Mac, macOS 27.3, Swift 6.4.4, MatrixRustSDK 26.12.21, release configuration. Tests sample process physical footprint with proc_pid_rusage. Run ./build.sh first. Measurements vary with display and system activity.
