@@ -28,6 +28,18 @@ RoomFind searches loaded messages on a concurrent executor. A selection change c
 
 InlinePlayback allocates its AVPlayer on demand. A retained SDK file handle owns the temporary media during playback. Starting another player or removing the row stops the previous player and releases its item, observations and file. Saved downloads remain separate.
 
+## Local organization and threads
+
+SidebarFolders projects a personal layout over the current SDK directory. It only groups items visible in the current section. It saves room IDs, folder names and expansion state to a local JSON file in the account directory, separate from the encrypted SDK database. Sign-out removes that directory. A process-local drag payload includes a session identifier to reject stale drops.
+
+Room and thread timelines share the SDK projection, rendering, search and pagination paths. Their draft keys and scroll anchors include the thread root where applicable. Text and reply targets persist in the SDK store. Files remain in memory or temporary local storage for this session.
+
+## Voice and updates
+
+LatticeKit owns MatrixRTC transport discovery, authorization and membership. VoiceSession starts the media engine on explicit join through MediaBridge. The separately packaged LatticeMedia dynamic library links LiveKit and WebRTC. The main executable does not link them. The lobby and room list use Matrix state. Leaving releases capture and rendering resources independently of the network request to remove membership.
+
+Sparkle checks the signed appcast hosted on GitHub Releases. Signing keys remain in the release Mac’s Keychain. No updater starts in preview or automated checks.
+
 ## Checks
 
 The Checks executable imports LatticeKit. A disposable Synapse instance exercises real SDK behavior. APP_SNAPSHOT selects the app's separate verification path for local fixtures, native controls and loopback performance measurements. Preview and snapshot modes bypass account restoration.
