@@ -4,9 +4,15 @@ package struct AccountDevice: Identifiable, Decodable, Sendable {
     package let id: String
     package let name: String?
     private let seen: Int64?
+    private let address: String?
 
     enum CodingKeys: String, CodingKey {
-        case id = "device_id", name = "display_name", seen = "last_seen_ts"
+        case id = "device_id", name = "display_name", seen = "last_seen_ts", address = "last_seen_ip"
+    }
+
+    package var lastSeenIP: String? {
+        guard let ip = address?.trimmingCharacters(in: .whitespacesAndNewlines), !ip.isEmpty else { return nil }
+        return ip
     }
 
     package var lastSeen: Date? {

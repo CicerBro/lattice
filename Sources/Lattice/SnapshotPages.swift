@@ -12,9 +12,23 @@ private func snapshotHost<Content: View>(rootView: Content) -> NSHostingView<Con
 func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window: NSWindow, content: NSView) async {
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
+        for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
+            if page == "devices" {
+                let sample = """
+                [{"device_id":"REMOTE","display_name":"Desktop","last_seen_ip":"2001:0db8:abcd:1234:5678:9abc:def0:1234","last_seen_ts":1780300800000},
+                 {"device_id":"LOCAL","last_seen_ip":"192.0.2.10","last_seen_ts":1780304400000},
+                 {"device_id":"OTHER","display_name":"Phone"}]
+                """
+                guard let devices = try? JSONDecoder().decode([AccountDevice].self, from: Data(sample.utf8)) else { exit(101) }
+                let form = Form {
+                    Section("Devices") { DeviceRows(currentID: "LOCAL", devices: devices) { _ in } }
+                }.formStyle(.grouped).frame(width: 496, height: 352)
+                surface = snapshotHost(rootView: form)
+                surface.frame.size = surface.fittingSize
+                content.addSubview(surface)
+            }
             if page == "folders" {
                 chat.folders.drop("photo", .onto, "music", in: "spaces", visible: chat.graph.roots.map(\.id))
                 let ids = chat.filtered.filter { !$0.isDirect && !$0.isVoice }.map(\.id)
@@ -168,7 +182,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 exit(33)
             }
             capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
-            if ["edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover"].contains(page) { surface.removeFromSuperview() }
+            if ["devices", "edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover"].contains(page) { surface.removeFromSuperview() }
             if page == "playback" {
                 let player = content.find(NSTableView.self).flatMap { ($0.view(atColumn: 0, row: 2, makeIfNecessary: false) as? MessageCell)?.playback }
                 guard player?.player != nil else { exit(55) }

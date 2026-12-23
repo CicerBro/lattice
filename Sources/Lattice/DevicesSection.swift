@@ -11,24 +11,7 @@ struct DevicesSection: View {
 
     var body: some View {
         Section("Devices") {
-            LabeledContent("This Mac", value: account.credentials.device).textSelection(.enabled)
-            if let devices {
-                ForEach(devices.filter { $0.id != account.credentials.device }) { device in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(device.name ?? "Unknown device").lineLimit(1)
-                            Text(device.id).font(.caption.monospaced()).textSelection(.enabled)
-                            if let seen = device.lastSeen {
-                                Text("Last seen \(seen.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        Button("Sign Out…") { target = device }
-                            .accessibilityLabel("Sign out \(device.name ?? device.id)")
-                    }
-                }
-            }
+            DeviceRows(currentID: account.credentials.device, devices: devices) { target = $0 }
             HStack {
                 if failed { Text("Couldn’t load your devices.").foregroundStyle(.secondary) }
                 else if devices == nil { ProgressView().controlSize(.small) }
@@ -49,6 +32,52 @@ struct DevicesSection: View {
             DeviceLogout(chat: chat, account: account, device: device) {
                 devices?.removeAll { $0.id == device.id }
                 refresh += 1
+            }
+        }
+    }
+}
+
+struct DeviceRows: View {
+    let currentID: String
+    let devices: [AccountDevice]?
+    let signOut: (AccountDevice) -> Void
+
+    var body: some View {
+        let current = devices?.first { $0.id == currentID }
+        row(current, isCurrent: true)
+        if let devices {
+            ForEach(devices.filter { $0.id != currentID }) { device in
+                row(device, isCurrent: false)
+            }
+        }
+    }
+
+    private func row(_ device: AccountDevice?, isCurrent: Bool) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(isCurrent ? "Lattice for Mac (This Mac)" : device?.name ?? "Unknown device")
+                    .fontWeight(.medium).lineLimit(1)
+                Text(device?.id ?? currentID).font(.caption.monospaced()).textSelection(.enabled)
+                if devices != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("Last IP").foregroundStyle(.secondary)
+                        if let ip = device?.lastSeenIP {
+                            Text(verbatim: ip).monospaced().textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text("Unavailable").foregroundStyle(.secondary)
+                        }
+                    }.font(.caption)
+                }
+                if let seen = device?.lastSeen {
+                    Text("Last seen \(seen.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if !isCurrent, let device {
+                Button("Sign Out…") { signOut(device) }
+                    .fixedSize().accessibilityLabel("Sign out \(device.name ?? device.id)")
             }
         }
     }

@@ -9,6 +9,7 @@ func require(_ condition: Bool, _ info: String) {
     print("PASS " + info)
 }
 
+try checkDeviceAddresses()
 try checkFolders()
 try checkMentions()
 checkFormatting()
