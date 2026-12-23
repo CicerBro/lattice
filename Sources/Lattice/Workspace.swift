@@ -28,7 +28,7 @@ struct Workspace: View {
                         conversation(room)
                             .task(id: "\(room.id)/\(chat.retry)") { await chat.watch(room.id) }
                     } else {
-                        ContentUnavailableView("No joined rooms yet", systemImage: "number",
+                        ContentUnavailableView(chat.space == nil ? "No joined rooms yet" : "No joined rooms in this Space", systemImage: "number",
                                                description: Text("Rooms appear here as your account syncs."))
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).gridProbe("conversation", area: "chat", edge: nil)
@@ -89,26 +89,14 @@ struct Workspace: View {
     var navigation: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                VStack(spacing: 12) {
-                    Button { chat.pinnedOnly = false; chat.filter = "" } label: {
-                        Mark().frame(width: 40, height: 40)
-                    }.help("All rooms").accessibilityLabel("All rooms")
-                    Divider().frame(width: 32)
-                    Button { chat.pinnedOnly.toggle() } label: {
-                        Image(systemName: chat.pinnedOnly ? "star.fill" : "star")
-                            .font(.system(size: 18)).foregroundStyle(chat.pinnedOnly ? Ink.accent : .primary)
-                            .frame(width: 40, height: 40)
-                            .background(Ink.box, in: RoundedRectangle(cornerRadius: 12))
-                    }.help("Starred rooms").accessibilityLabel("Starred rooms")
-                    Spacer()
-                }.padding(.top, 8).frame(width: 68)
+                SpaceRail(chat: chat)
                 Divider()
                 VStack(spacing: 0) {
                     HStack {
-                        Text(chat.preview ? "Studio" : String(chat.user.split(separator: ":", maxSplits: 1).last ?? "Matrix"))
+                        Text(chat.space?.title ?? (chat.preview ? "All rooms" : String(chat.user.split(separator: ":", maxSplits: 1).last ?? "Matrix")))
                             .font(.system(size: 16, weight: .bold)).lineLimit(1)
                         Spacer()
-                        Text("\(chat.rooms.count)").foregroundStyle(Ink.secondary).monospacedDigit()
+                        Text("\(chat.filtered.count)").foregroundStyle(Ink.secondary).monospacedDigit()
                     }.padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
                     Divider()
                     HStack(spacing: 8) {

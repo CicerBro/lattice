@@ -40,12 +40,12 @@ Status: done
 ### S-07 Spaces
 UX: Select a Space in the left rail to see its joined rooms. Home clears the filter.
 - [self] A real Space includes the correct joined rooms.
-Status: doing
+Status: done
 
 ### S-08 Avatars
 UX: Show Matrix avatars in rows and on the rail. Use initials if missing.
 - [self] Download and decode an authenticated Matrix avatar.
-Status: todo
+Status: doing
 
 ### S-09 Reactions
 UX: Hover a message to choose an emoji. Click a chip to toggle it.

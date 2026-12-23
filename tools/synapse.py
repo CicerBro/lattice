@@ -44,6 +44,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                         content=dict(algorithm="m.megolm.v1.aes-sha2"))]))["room_id"]
         call(f"rooms/{room}/join", {}, b)
         history = call("createRoom", dict(name="History"))["room_id"]
+        space = call("createRoom", dict(name="Studio", creation_content={"type": "m.space"}))["room_id"]
+        call(f"rooms/{space}/state/m.space.child/{history}", {"via":["localhost"]}, method="PUT")
         for n in range(65):
             call(f"rooms/{history}/send/m.room.message/{n}", dict(msgtype="m.text", body=str(n)), method="PUT")
         subprocess.run([binary], check=True, timeout=90,

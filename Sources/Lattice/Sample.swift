@@ -1,0 +1,55 @@
+import Foundation
+import LatticeKit
+
+enum Sample {
+    static let rooms = [
+        Channel("general", "general", "Studio chat, updates and good ideas"),
+        Channel("announcements", "announcements", "A few things worth sharing"),
+        Channel("design", "design", "Works in progress"),
+        Channel("development", "development", "Builds and releases"),
+        Channel("feedback", "feedback", "What did we miss?"),
+        Channel("photography", "photography", "Out in the world"),
+        Channel("music", "music", "On repeat"),
+        Channel("weekend", "weekend", "Off the clock")
+    ]
+    static func messages(_ room: Channel) -> [Post] {
+        let lines = room.id == "general" ? [
+            ("Mira", "Morning! Is anyone else in the studio today?"),
+            ("Theo", "I’ll be in around ten. I have the prints from yesterday."),
+            ("Theo", "The blue came out so well on the matte paper."),
+            ("Jules", "Save me one of the night shots please 🌙"),
+            ("Robin", "I’m at the big table by the windows. There’s a stack of envelopes here too."),
+            ("Mira", "Perfect. Did we settle on a cover?"),
+            ("Jules", "I put the last two versions in #design. My vote is the harbour at dusk."),
+            ("Theo", "Same here. The reflections look like little brush strokes."),
+            ("Mira", "Harbour it is! I’ll let the printer know."),
+            ("Mira", "Coffee before we start?"),
+            ("Robin", "Yes please! ☕️")
+        ] : [("Mira", "Welcome to #\(room.title)!"), ("Jules", room.topic + " 🎈")]
+        var result = lines.enumerated().map { index, pair in
+            let id = room.id + String(index)
+            let parent = index == 5 ? 4 : index == 7 ? 6 : nil
+            let quote = parent.map { i in
+                Quote(room.id + String(i), lines[i].0 == "Robin" ? "@robin:studio.local" : lines[i].0.lowercased(),
+                      lines[i].0, lines[i].1)
+            }
+            return Post(id, pair.0 == "Robin" ? "@robin:studio.local" : pair.0.lowercased(), pair.0, pair.1,
+                        Date().addingTimeInterval(Double(index - lines.count) * 120), eventID: id, quote: quote)
+        }
+        if room.id == "general" {
+            var marker = Post("read-marker", "", "", "", .distantPast)
+            marker.readMarker = true
+            result.insert(marker, at: 8)
+        }
+        return result
+    }
+
+    static func earlier(_ anchor: Date) -> [Post] {
+        (1...40).reversed().map { n in
+            let name = ["Mira", "Jules", "Theo"][n % 3]
+            return Post(UUID().uuidString, name.lowercased(), name,
+                        "Studio journal · Entry \(n)\n\(rooms[n % rooms.count].topic)",
+                        anchor.addingTimeInterval(-Double(n) * 300))
+        }
+    }
+}

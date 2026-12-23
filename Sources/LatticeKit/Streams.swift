@@ -122,14 +122,57 @@ package final class Conversation: Sendable {
     }
 }
 
+private extension SpaceFilterUpdate {
+    func edit() -> Edit<Community> {
+        switch self {
+        case .append(let values): .append(values.map(project))
+        case .reset(let values): .replace(values.map(project))
+        case .clear: .replace([])
+        case .pushFront(let value): .insert(0, project(value))
+        case .pushBack(let value): .append([project(value)])
+        case .popFront: .remove(0)
+        case .popBack: .pop
+        case let .insert(i, value): .insert(Int(i), project(value))
+        case let .set(i, value): .set(Int(i), project(value))
+        case .remove(let i): .remove(Int(i))
+        case .truncate(let n): .trim(Int(n))
+        }
+    }
+}
+
+package struct Community: Sendable, Identifiable, Equatable {
+    package let id, title: String
+    package let avatar: String?
+    package let members: Set<String>
+    package let level: Int
+
+    package init(_ id: String, _ title: String, _ members: Set<String>, avatar: String? = nil, level: Int = 0) {
+        self.id = id
+        self.title = title
+        self.members = members
+        self.avatar = avatar
+        self.level = level
+    }
+}
+
+private func project(_ filter: SpaceFilter) -> Community {
+    let room = filter.spaceRoom
+    return Community(room.roomId, room.displayName, Set(filter.descendants),
+                     avatar: room.avatarUrl, level: Int(filter.level))
+}
+
 package enum SyncChange: Sendable {
+    case spaces([Edit<Community>])
     case list([Edit<Channel>])
     case status(String)
 }
 
-private final class Rooms: RoomListEntriesListener, SyncServiceStateObserver {
+private final class Rooms: SpaceServiceSpaceFiltersListener, RoomListEntriesListener, SyncServiceStateObserver {
     let sink: AsyncStream<SyncChange>.Continuation
     init(_ sink: AsyncStream<SyncChange>.Continuation) { self.sink = sink }
+    func onUpdate(filterUpdates: [SpaceFilterUpdate]) {
+        sink.yield(.spaces(filterUpdates.map { $0.edit() }))
+    }
     func onUpdate(roomEntriesUpdate: [RoomListEntriesUpdate]) {
         sink.yield(.list(roomEntriesUpdate.map { $0.edit() }))
     }
@@ -147,6 +190,8 @@ package final class DirectorySync: Sendable {
     private let service: SyncService
     private let result: RoomListEntriesWithDynamicAdaptersResult
     private let state: TaskHandle
+    private let spaces: SpaceService
+    private let spaceTask: TaskHandle
     package let updates: AsyncStream<SyncChange>
 
     fileprivate init(_ client: Client) async throws {
@@ -158,10 +203,13 @@ package final class DirectorySync: Sendable {
         let rooms = try await service.roomListService().allRooms()
         result = rooms.entriesWithDynamicAdapters(pageSize: 500, listener: listener)
         _ = result.controller().setFilter(kind: .all(filters: [.joined, .nonSpace]))
+        spaces = await client.spaceService()
+        spaceTask = await spaces.subscribeToSpaceFilters(listener: listener)
         await service.start()
     }
 
     deinit {
+        spaceTask.cancel()
         state.cancel()
         result.entriesStream().cancel()
     }

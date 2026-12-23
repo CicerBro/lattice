@@ -21,12 +21,21 @@ require(try serverURL(" matrix.org ") == "https://matrix.org", "HTTPS by default
 
 func waitForRoom(_ sync: DirectorySync, id: String) async {
     var channels = [Channel]()
+    var spaces = [Community]()
     for await change in sync.updates {
         switch change {
         case .list(let edits):
             channels.apply(edits)
-            if channels.contains(where: { $0.id == id }) { return }
+        case .spaces(let edits): spaces.apply(edits)
         case .status(let status): print(status)
+        }
+        if channels.contains(where: { $0.id == id }) {
+            if id == ProcessInfo.processInfo.environment["TEST_HISTORY"] {
+                guard spaces.contains(where: { $0.title == "Studio" && $0.members.contains(id) }) else { continue }
+                require(!spaces.contains { $0.members.contains(ProcessInfo.processInfo.environment["TEST_ROOM"]!) },
+                        "Space includes history and excludes private")
+            }
+            return
         }
     }
 }
