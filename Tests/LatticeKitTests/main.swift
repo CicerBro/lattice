@@ -108,6 +108,17 @@ func verify() async throws {
             break
         }
     }
+    for adding in [true, false] {
+        try await reader.react(target, key: "🎯")
+        for await edits in writer.updates {
+            echoed.apply(edits)
+            guard let post = echoed.compactMap({ $0 }).first(where: { $0.eventID == target }) else { continue }
+            if post.reactions.contains(where: { $0.key == "🎯" && $0.count == 1 && !$0.mine }) == adding {
+                print("PASS remote reaction", adding ? "add" : "remove")
+                break
+            }
+        }
+    }
     await first.stop()
     await second.stop()
     try await a.logout()

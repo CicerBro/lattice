@@ -50,9 +50,9 @@ Status: done
 ### S-09 Reactions
 UX: Hover a message to choose an emoji. Click a chip to toggle it.
 - [self] A remote account sees both the reaction and its removal.
-Status: doing
+Status: done
 
 ### S-10 Attachments
 UX: Use the plus button, review the file and press Return. Save downloads through a native panel.
 - [self] Images and files round-trip in encrypted chat.
-Status: todo
+Status: doing

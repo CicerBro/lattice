@@ -35,6 +35,9 @@ enum Sample {
             }
             var post = Post(id, pair.0 == "Robin" ? "@robin:studio.local" : pair.0.lowercased(), pair.0, pair.1,
                         Date().addingTimeInterval(Double(index - lines.count) * 120), eventID: id, quote: quote)
+            if room.id == "general" && index == 7 {
+                post.reactions = [EmojiCount("❤️", 3, mine: true), EmojiCount("🔥", 2), EmojiCount("👍", 1)]
+            }
             post.avatar = post.sender
             post.quote?.avatar = quote?.sender
             return post

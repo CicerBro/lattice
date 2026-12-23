@@ -110,6 +110,13 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     guard chat.posts.last?.text == "Example", chat.drafts["general"] == nil,
           chat.replies["general"] == nil, chat.posts.last?.quote == target else { exit(7) }
     print("PASS room drafts and local reply")
+    if let event = chat.posts.last?.eventID {
+        chat.react(to: event, key: "👍")
+        guard chat.posts.last?.reactions.first?.mine == true else { exit(24) }
+        chat.react(to: event, key: "👍")
+        guard chat.posts.last?.reactions.isEmpty == true else { exit(25) }
+        print("PASS toggle own reaction")
+    }
     for i in 0..<100 {
         chat.select(i.isMultiple(of: 2) ? "design" : "general")
         try? await Task.sleep(for: .milliseconds(18))

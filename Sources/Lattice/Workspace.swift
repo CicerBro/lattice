@@ -184,7 +184,7 @@ struct Workspace: View {
                     }
             }.font(.system(size: 16)).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
             Divider()
-            MessageList(pictures: chat.pictures, user: chat.user, reply: { quote in
+            MessageList(react: chat.react, pictures: chat.pictures, user: chat.user, reply: { quote in
                 chat.replies[room.id] = quote
             }, posts: chat.posts, jump: chat.jump, loading: chat.loading, end: chat.historyEnd) {
                 Task { await chat.older() }

@@ -3,8 +3,9 @@ import MatrixRustSDK
 
 // Keep SDK indices intact, including slots for virtual items and hidden state.
 private extension TimelineDiff {
-    func edit() -> Edit<Post?> {
-        switch self {
+    func edit(user: String) -> Edit<Post?> {
+        let project = { (item: TimelineItem) in projectPost(item, user: user) }
+        return switch self {
         case .append(let values): .append(values.map(project))
         case .reset(let values): .replace(values.map(project))
         case .clear: .replace([])
@@ -42,7 +43,7 @@ private func project(_ room: Room) -> Channel {
     Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
 }
 
-private func project(_ item: TimelineItem) -> Post? {
+private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     if case .readMarker = item.asVirtual() {
         var marker = Post(item.uniqueId().id, "", "", "", .distantPast)
         marker.readMarker = true
@@ -85,13 +86,21 @@ private func project(_ item: TimelineItem) -> Post? {
         }
         post.quote = quote
     }
+    post.reactions = event.reactions.compactMap { reaction in
+        let people = Set(reaction.senders.map(\.senderId))
+        return people.isEmpty ? nil : EmojiCount(reaction.key, people.count, mine: people.contains(user))
+    }.sorted { $0.key < $1.key }
     return post
 }
 
 private final class Events: TimelineListener {
     let sink: AsyncStream<[Edit<Post?>]>.Continuation
-    init(_ sink: AsyncStream<[Edit<Post?>]>.Continuation) { self.sink = sink }
-    func onUpdate(diff: [TimelineDiff]) { sink.yield(diff.map { $0.edit() }) }
+    let user: String
+    init(_ sink: AsyncStream<[Edit<Post?>]>.Continuation, user: String) {
+        self.sink = sink
+        self.user = user
+    }
+    func onUpdate(diff: [TimelineDiff]) { sink.yield(diff.map { $0.edit(user: user) }) }
 }
 
 package final class Conversation: Sendable {
@@ -100,12 +109,12 @@ package final class Conversation: Sendable {
     package let updates: AsyncStream<[Edit<Post?>]>
     private let handle: TaskHandle
 
-    fileprivate init(_ room: Room) async throws {
+    fileprivate init(_ room: Room, user: String) async throws {
         encrypted = await room.isEncrypted()
         timeline = try await room.timeline()
         let (stream, sink) = AsyncStream<[Edit<Post?>]>.makeStream()
         updates = stream
-        handle = await timeline.addListener(listener: Events(sink))
+        handle = await timeline.addListener(listener: Events(sink, user: user))
     }
 
     deinit { handle.cancel() }
@@ -117,6 +126,10 @@ package final class Conversation: Sendable {
         } else {
             _ = try await timeline.send(msg: message)
         }
+    }
+
+    package func react(_ event: String, key: String) async throws {
+        _ = try await timeline.toggleReaction(itemId: .eventId(eventId: event), key: key)
     }
 
     package func older() async throws -> Bool {
@@ -228,6 +241,6 @@ package extension Account {
     func sync() async throws -> DirectorySync { try await DirectorySync(client) }
     func open(_ id: String) async throws -> Conversation {
         guard let room = try client.getRoom(roomId: id) else { throw Problem.noRoom }
-        return try await Conversation(room)
+        return try await Conversation(room, user: credentials.user)
     }
 }

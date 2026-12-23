@@ -55,7 +55,7 @@ import LatticeKit
     private let root = URL.applicationSupportDirectory.appending(path: "Lattice")
     @ObservationIgnored private var syncing: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
-    @ObservationIgnored private var history = [String: [Post]]()
+    @ObservationIgnored var history = [String: [Post]]()
 
     func restore() async {
         guard !joined else { return }
