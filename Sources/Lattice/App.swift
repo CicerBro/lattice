@@ -1,86 +1,176 @@
-import AppKit
-import SwiftData
 import SwiftUI
-
-// Lattice
-//   Lattice                      the app
-//   APP_STORE=<file> Lattice     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> Lattice   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 Lattice           fill an empty /tmp store with sample items (tools/snap.sh)
-//   Lattice --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
-//   APP_ACCENT=<id> Lattice      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 Lattice           draw the 8 pt grid and the layout probes over the window
+import LatticeKit
 
 @main
 struct LatticeApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
-
+    @ViewState private var chat = Chat()
     var body: some Scene {
         Window("Lattice", id: "main") {
-            ContentView()
-                .environment(model)
-                .themed()
-                .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
+            Root(chat: chat)
+                .frame(minWidth: 840, minHeight: 600)
+                .ignoresSafeArea()
+                .task {
+                    if ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil {
+                        await verify(chat)
+                    } else if CommandLine.arguments.contains("--preview") {
+                        chat.demo()
+                    } else { await chat.restore() }
+                }
         }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
-        .windowToolbarStyle(.unified)
-        .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1220, height: 800)
+    }
+}
+
+enum Ink {
+    static func color(_ dark: Int, _ light: Int) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
+    static let rail = color(0x121214, 0xeff0f4)
+    static let canvas = color(0x1a1a1e, 0xffffff)
+    static let selected = color(0x2c2c30, 0xdcdfe9)
+    static let box = color(0x222327, 0xf5f6fa)
+    static let secondary = color(0xa6a7b0, 0x555769)
+    static let accent = color(0xaba7ff, 0x554ac7)
+    static let edge = Color.primary.opacity(0.08)
+}
+
+struct Mark: View {
+    var body: some View {
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 100, y: size.height / 100)
+            for x in [35.0, 58.0] {
+                var bar = Path()
+                bar.move(to: CGPoint(x: x, y: 76))
+                bar.addLine(to: CGPoint(x: x+9, y: 24))
+                context.stroke(bar, with: .color(.white.opacity(0.74)), style: .init(lineWidth: 10, lineCap: .round)) // grid: ok mark uses a 100-unit canvas
+            }
+            for y in [39.0, 61.0] {
+                var bar = Path()
+                bar.move(to: CGPoint(x: 24, y: y))
+                bar.addLine(to: CGPoint(x: 78, y: y))
+                context.stroke(bar, with: .color(.white), style: .init(lineWidth: 10, lineCap: .round)) // grid: ok mark uses a 100-unit canvas
             }
         }
-
-        Settings {
-            SettingsView()
-                .environment(model)
-                .themed()
-        }
-        .windowResizability(.contentSize)
+        .background(LinearGradient(colors: [Color(red: 0.53, green: 0.51, blue: 1), .indigo],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
-    }
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-
-    /// The self-test's result becomes the exit code, after a normal quit.
-    func applicationWillTerminate(_ notification: Notification) {
-        if SelfTest.requested { exit(SelfTest.exitCode) }
+struct Root: View {
+    @Bindable var chat: Chat
+    var body: some View {
+        VStack(spacing: 0) {
+            if chat.joined {
+                Workspace(chat: chat)
+            } else {
+                Login(chat: chat)
+            }
+        }
+        .background(Ink.canvas)
+        .tint(Ink.accent)
+        .overlay { if GridOverlay.enabled { GridOverlay() } }
+        .sheet(isPresented: $chat.recoveryOpen) { Recovery(chat: chat) }
     }
 }
 
-/// Where the data lives: ~/Library/Application Support/Lattice/Lattice.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-    }
-
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
+struct Login: View {
+    let chat: Chat
+    @ViewState private var server = "https://matrix.org"
+    @ViewState private var username = ""
+    @ViewState private var password = ""
+    var body: some View {
+        VStack(spacing: 20) {
+            Mark().frame(width: 60, height: 60)
+            VStack(spacing: 8) {
+                Text("Lattice").font(.system(size: 28, weight: .bold))
+                Text(chat.hasSavedSession ? "Resume your Matrix session" : "Sign in with your Matrix account")
+                    .foregroundStyle(Ink.secondary).font(.system(size: 15))
+            }
+            if chat.busy {
+                ProgressView().controlSize(.small)
+            } else {
+                if !chat.hasSavedSession {
+                    VStack(alignment: .leading, spacing: 12) {
+                        field("Homeserver") { TextField("https://matrix.example.com", text: $server) }
+                        field("Username or Matrix ID") { TextField("@you:example.com", text: $username) }
+                        field("Password") { SecureField("Password", text: $password) }
+                    }
+                }
+                if let notice = chat.notice {
+                    Text(notice).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
+                Button {
+                    if chat.hasSavedSession { Task { await chat.restore() } }
+                    else {
+                        let secret = password
+                        password = ""
+                        Task { await chat.login(server, username.trimmingCharacters(in: .whitespaces), secret) }
+                    }
+                } label: {
+                    Text(chat.hasSavedSession ? "Try again" : "Sign in")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).frame(height: 40)
+                        .background(Color.indigo, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain).keyboardShortcut(.defaultAction).gridProbe("submit", area: "form")
+                .disabled(!chat.hasSavedSession && (username.isEmpty || password.isEmpty || server.isEmpty))
+                Button("Explore local preview") { chat.demo() }
+                    .buttonStyle(.plain).foregroundStyle(Ink.accent)
+            }
         }
-        let dir = URL.applicationSupportDirectory.appending(path: "Lattice", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "Lattice.store")
+        .frame(width: 344).gridArea("form", inset: 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RadialGradient(colors: [.indigo.opacity(0.16), Ink.canvas],
+                                   center: UnitPoint(x: 0.5, y: 0.15), startRadius: 0, endRadius: 460))
     }
 
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
+    func field(_ title: String, @ViewBuilder input: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 13, weight: .medium))
+            input().textFieldStyle(.plain).font(.system(size: 15)).padding(.horizontal, 12)
+                .frame(height: 40).background(Ink.box, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.edge))
+                .gridProbe(title, area: "form")
         }
     }
 }
+
+struct Recovery: View {
+    let chat: Chat
+    @ViewState private var key = ""
+    @ViewState private var error = false
+    @ViewState private var working = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Recover encrypted history").font(.title2.bold())
+            Text("Use the recovery key from your existing Matrix session to restore backed-up message keys.")
+                .fixedSize(horizontal: false, vertical: true)
+            SecureField("Recovery key", text: $key)
+            if error { Text("Couldn’t recover keys. Check your key and connection.").foregroundStyle(.red) }
+            HStack {
+                Spacer()
+                Button("Cancel") { chat.recoveryOpen = false }.keyboardShortcut(.cancelAction)
+                Button(working ? "Recovering…" : "Recover") {
+                    working = true
+                    Task {
+                        defer { working = false }
+                        do {
+                            try await chat.account?.recover(key)
+                            chat.recoveryOpen = false
+                            chat.retry += 1
+                        } catch { self.error = true }
+                    }
+                }.keyboardShortcut(.defaultAction).disabled(key.isEmpty)
+            }.disabled(working)
+        }.padding(24).frame(width: 416)
+    }
+}
+
+// Select the property wrapper when the CLI toolchain lacks the SwiftUI macro plugin.
+typealias ViewState<Value> = SwiftUI.State<Value>

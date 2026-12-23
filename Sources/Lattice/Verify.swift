@@ -1,0 +1,167 @@
+import AppKit
+import LatticeKit
+
+private extension NSView {
+    func find<T: NSView>(_ type: T.Type) -> T? {
+        if let match = self as? T { return match }
+        for child in subviews {
+            if let match = child.find(type) { return match }
+        }
+        return nil
+    }
+}
+
+private func footprint() -> Int {
+    var usage = rusage_info_v2()
+    let status = withUnsafeMutablePointer(to: &usage) {
+        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+            proc_pid_rusage(getpid(), RUSAGE_INFO_V2, $0)
+        }
+    }
+    return status == 0 ? Int(usage.ri_phys_footprint / 1_048_576) : -1
+}
+
+// Never touch the user's account or Keychain in snapshot mode.
+func verify(_ chat: Chat) async {
+    guard let dir = ProcessInfo.processInfo.environment["APP_SNAPSHOT"],
+          dir.hasPrefix("/tmp/") || dir.hasPrefix("/private/tmp/") else { exit(2) }
+    chat.busy = false
+    try? await Task.sleep(for: .milliseconds(500))
+    guard let window = NSApp.windows.first(where: { $0.canBecomeMain }),
+          let content = window.contentView else { exit(3) }
+    window.setContentSize(NSSize(width: 1466, height: 851)) // grid: ok measured Discord geometry
+    window.center()
+    NSApp.activate()
+    window.makeKeyAndOrderFront(nil)
+    if CommandLine.arguments.contains("--sync-benchmark") {
+        await syncedBenchmark(chat, content)
+        exit(0)
+    }
+    if CommandLine.arguments.contains("--benchmark") {
+        chat.demo()
+        try? await Task.sleep(for: .seconds(5))
+        await benchmark(chat, content, window)
+        exit(0)
+    }
+    for dark in [false, true] {
+        NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.appearance = NSApp.appearance
+        for page in ["login", "rooms"] {
+            if page == "rooms" { chat.demo() }
+            try? await Task.sleep(for: .milliseconds(480))
+            content.layoutSubtreeIfNeeded()
+            guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { exit(4) }
+            content.cacheDisplay(in: content.bounds, to: bitmap)
+            let path = "\(dir)/\(page)-\(dark ? "dark" : "light").png"
+            guard let data = bitmap.representation(using: .png, properties: [:]),
+                  (try? data.write(to: URL(fileURLWithPath: path))) != nil else { exit(5) }
+            GridProbes.shared.write(to: String(path.dropLast(4)) + "-layout.json", window: content.bounds.size)
+            print("PASS", path)
+            if !dark && page == "rooms" { await chat.end() }
+        }
+    }
+    exit(0)
+}
+
+private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) async {
+    let start = footprint()
+    guard let editor = content.find(Composer.Input.self) else { exit(10) }
+    window.makeFirstResponder(editor)
+    editor.insertText("First line", replacementRange: NSRange(location: 0, length: 0))
+    func pressReturn(_ flags: NSEvent.ModifierFlags) {
+        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+            isARepeat: false, keyCode: 36)!
+        editor.keyDown(with: key)
+    }
+    pressReturn(.shift)
+    guard chat.drafts["general"] == "First line\n" else { print("FAIL Shift-Return"); exit(11) }
+    pressReturn([])
+    guard chat.posts.last?.text == "First line\n" else { print("FAIL Return"); exit(12) }
+    print("PASS Return sends and Shift-Return inserts a newline")
+    chat.drafts["general"] = "Example"
+    chat.select("music")
+    guard chat.drafts["music"] == nil else { exit(6) }
+    chat.select("general")
+    chat.send("general")
+    guard chat.posts.last?.text == "Example", chat.drafts["general"] == nil else { exit(7) }
+    print("PASS room drafts and local send")
+    for i in 0..<100 {
+        chat.select(i.isMultiple(of: 2) ? "design" : "general")
+        try? await Task.sleep(for: .milliseconds(18))
+    }
+    try? await Task.sleep(for: .milliseconds(200))
+    let switched = footprint()
+    for _ in 0..<25 { await chat.older() }
+    try? await Task.sleep(for: .milliseconds(400))
+    guard let table = content.find(NSTableView.self), table.numberOfRows == chat.posts.count + 1 else { exit(8) }
+    table.scrollRowToVisible(400)
+    try? await Task.sleep(for: .milliseconds(100))
+    func anchor() -> String? {
+        let row = table.rows(in: table.visibleRect).location
+        return row > 0 && row <= chat.posts.count ? chat.posts[row-1].id : nil
+    }
+    let original = anchor()
+    await chat.older()
+    try? await Task.sleep(for: .milliseconds(150))
+    guard original != nil, anchor() == original else { print("FAIL scroll anchor"); exit(9) }
+    print("PASS scroll anchor")
+    var samples = [Double]()
+    for row in stride(from: 10, through: 1000, by: 5) {
+        let now = CACurrentMediaTime()
+        table.scrollRowToVisible(row)
+        table.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        samples.append((CACurrentMediaTime() - now) * 1000)
+        try? await Task.sleep(for: .milliseconds(4))
+    }
+    print("Footprint MiB: preview \(start), 100 switches \(switched), \(chat.posts.count) messages \(footprint())")
+    print("Scroll and layout p95 ms", samples.sorted()[samples.count * 95 / 100])
+    exit(0)
+}
+
+// A disposable loopback account only. The test never saves the session in the user vault.
+private func syncedBenchmark(_ chat: Chat, _ content: NSView) async {
+    let env = ProcessInfo.processInfo.environment
+    guard let password = env["TEST_PASSWORD"], let history = env["TEST_HISTORY"],
+          let privateRoom = env["TEST_ROOM"] else { exit(13) }
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    do {
+        let client = try await Account.login("http://127.0.0.1:18447", username: "anna",
+                                             password: password, root: root)
+        chat.begin(client)
+        for _ in 0..<200 {
+            if chat.rooms.count == 2 { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard chat.rooms.count == 2 else { print("FAIL sync"); exit(14) }
+        chat.select(history)
+        try await Task.sleep(for: .seconds(5))
+        guard chat.posts.count >= 20, content.find(NSTableView.self) != nil else {
+            print("FAIL initial history", chat.posts.count)
+            exit(15)
+        }
+        print("PASS synced UI loaded", chat.posts.count, "messages")
+        let start = footprint()
+        var latencies = [Double]()
+        let switches = env["LONG_RUN"] == "1" ? 500 : 100
+        for i in 0..<switches {
+            let time = CACurrentMediaTime()
+            let next = i.isMultiple(of: 2) ? privateRoom : history
+            chat.select(next)
+            for _ in 0..<200 {
+                if chat.active != nil && !chat.posts.isEmpty { break }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            guard chat.active != nil, !chat.posts.isEmpty else { print("FAIL switching", i); exit(16) }
+            latencies.append((CACurrentMediaTime() - time) * 1000)
+            if (i + 1).isMultiple(of: 50) { print(i + 1, "live switches MiB", footprint()) }
+        }
+        try await Task.sleep(for: .seconds(3))
+        print("Synced MiB after 5s", start, "after", switches, "switches", footprint())
+        print("Room selection to first event p95 ms", latencies.sorted()[switches * 95 / 100 - 1])
+        await chat.directory?.stop()
+        try await client.logout()
+        try await client.eraseLocalData()
+    } catch { print("FAIL loopback test"); exit(17) }
+}

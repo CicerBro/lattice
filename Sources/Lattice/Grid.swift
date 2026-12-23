@@ -85,7 +85,7 @@ private struct GridProbeModifier: ViewModifier {
     let area: String
     let edge: String?
     let inset: CGFloat
-    @State private var owner = UUID()
+    @ViewState private var owner = UUID()
 
     func body(content: Content) -> some View {
         if GridProbes.enabled {
