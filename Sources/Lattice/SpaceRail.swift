@@ -11,14 +11,14 @@ struct SpaceRail: View {
                 }.pointerStyle(.link).help("All rooms").accessibilityLabel("All rooms")
                     .indicator(chat.spaceID == nil && !chat.pinnedOnly)
                 Divider().frame(width: 32).padding(.vertical, 4)
-                ForEach(chat.spaces, id: \.id) { space in
+                ForEach(chat.graph.roots, id: \.id) { space in
                     Button { chat.chooseSpace(space.id) } label: {
                         Avatar(pictures: chat.pictures, url: chat.preview ? space.id : space.avatar,
                                title: space.title, size: 40, round: false)
                     }
                     .pointerStyle(.link)
                     .overlay(alignment: .bottomTrailing) {
-                        SpaceActivity(space: space, rooms: chat.rooms).allowsHitTesting(false)
+                        SpaceActivity(members: chat.graph.rooms(in: space.id), rooms: chat.rooms).allowsHitTesting(false)
                     }
                     .indicator(chat.spaceID == space.id)
                     .help(space.title).accessibilityLabel(space.title)

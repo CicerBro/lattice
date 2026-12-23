@@ -9,6 +9,9 @@ func require(_ condition: Bool, _ info: String) {
     print("PASS " + info)
 }
 
+let cycle = SpaceGraph([Community("a", "One", ["b"]), Community("b", "Two", ["a", "r"])])
+require(cycle.roots.count == 1 && cycle.rooms(in: "a") == ["r"], "Space cycles terminate")
+
 var list: [Int?] = []
 list.apply([.replace([2, nil, 4]), .insert(0, 1), .set(2, 3), .append([5]), .remove(0), .pop])
 require(list == [2, 3, 4], "preserve invisible slots during history and edits")
@@ -32,7 +35,13 @@ func waitForRoom(_ sync: DirectorySync, id: String) async -> [Channel] {
         }
         if channels.contains(where: { $0.id == id }) {
             if id == ProcessInfo.processInfo.environment["TEST_HISTORY"] {
-                guard spaces.contains(where: { $0.title == "Studio" && $0.members.contains(id) }) else { continue }
+                let graph = SpaceGraph(spaces)
+                guard let studio = graph.roots.first(where: { $0.title == "Studio" }),
+                      let sub = graph.children(studio.id).first(where: { $0.title == "Projects" }),
+                      let archive = graph.children(sub.id).first(where: { $0.title == "Archive" }),
+                      archive.members.contains(id) else { continue }
+                require(graph.rooms(in: studio.id).contains(id) && graph.parents(of: archive.id).first == sub,
+                        "three joined Space levels and parent navigation")
                 require(!spaces.contains { $0.members.contains(ProcessInfo.processInfo.environment["TEST_ROOM"]!) },
                         "Space includes history and excludes private")
             }

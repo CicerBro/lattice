@@ -68,9 +68,14 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     print("PASS dark default and saved appearance preferences")
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "rooms", "details", "hub", "invites", "find", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
+        for page in ["login", "rooms", "nested", "details", "hub", "invites", "find", "edit", "attachment", "comparison", "history", "settings", "account", "activity", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
+            if page == "nested" {
+                chat.chooseSpace("lab")
+                guard chat.filtered.count == 2, chat.graph.parents(of: "lab").first?.id == "studio" else { exit(46) }
+            }
+            if page == "details" { chat.chooseSpace("studio"); chat.select("general") }
             if page == "details", let room = chat.current {
                 let form = RoomDetails(chat: chat, room: room)
                 surface = NSHostingView(rootView: form.background(Color(nsColor: .windowBackgroundColor)))

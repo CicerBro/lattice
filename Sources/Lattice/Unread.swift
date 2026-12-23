@@ -18,11 +18,11 @@ struct UnreadBadge: View {
 }
 
 struct SpaceActivity: View {
-    let space: Community
+    let members: Set<String>
     let rooms: [Channel]
 
     var body: some View {
-        let unread = rooms.filter { $0.hasUnread && space.members.contains($0.id) }
+        let unread = rooms.filter { $0.hasUnread && members.contains($0.id) }
         let mentions = unread.reduce(UInt64(0)) { $0 + $1.mentions }
         if mentions > 0 {
             UnreadBadge(count: mentions, mention: true)

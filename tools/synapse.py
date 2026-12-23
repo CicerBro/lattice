@@ -57,7 +57,10 @@ with tempfile.TemporaryDirectory() as tmp:
         history = call("createRoom", dict(name="History"))["room_id"]
         space = call("createRoom", dict(name="Studio", creation_content={"type": "m.space"}))["room_id"]
         call(f"rooms/{space}/state/m.room.avatar", {"url": avatar}, method="PUT")
-        call(f"rooms/{space}/state/m.space.child/{history}", {"via":["localhost"]}, method="PUT")
+        sub = call("createRoom", dict(name="Projects", creation_content={"type": "m.space"}))["room_id"]
+        deep = call("createRoom", dict(name="Archive", creation_content={"type": "m.space"}))["room_id"]
+        for parent, child in [(space, sub), (sub, deep), (deep, history)]:
+            call(f"rooms/{parent}/state/m.space.child/{child}", {"via":["localhost"]}, method="PUT")
         for n in range(65):
             call(f"rooms/{history}/send/m.room.message/{n}", dict(msgtype="m.text", body=str(n)), method="PUT")
         subprocess.run([binary], check=True, timeout=90,

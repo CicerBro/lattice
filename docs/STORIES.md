@@ -148,14 +148,14 @@ Status: done
 ### S-26 Nested Spaces
 UX: Navigate children from a parent Space, return to its parent and see only relevant rooms.
 - [self] Check the parent and child filters on a nested hierarchy.
-Status: doing
+Status: done
 
 # Milestone 7
 
 ### S-27 Inline playback
 UX: Start audio and video inside a message, use native controls, and release playback resources on room change.
 - [self] Play local media and check an encrypted transfer.
-Status: todo
+Status: doing
 
 ### S-28 Release preparation
 UX: Provide a versioned signed build with repeatable verification and packaging.

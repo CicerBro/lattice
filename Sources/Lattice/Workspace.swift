@@ -131,6 +131,7 @@ struct Workspace: View {
                         .background(Ink.box, in: RoundedRectangle(cornerRadius: 8)).padding(12)
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 2) {
+                            SpaceLinks(chat: chat)
                             Text(chat.pinnedOnly ? "Starred rooms" : "Text channels")
                                 .font(.system(size: 14, weight: .regular, design: .rounded)).foregroundStyle(Ink.inactiveRoom)
                                 .padding(.vertical, 8).padding(.leading, 8)
@@ -139,7 +140,8 @@ struct Workspace: View {
                                            pinned: chat.pinned.contains(room.id)) { chat.select(room.id) }
                             }
                             if chat.filtered.isEmpty {
-                                Text(chat.pinnedOnly ? "Star a room in its header to see it here." : "No matching rooms")
+                                SpaceLinks(chat: chat)
+                            Text(chat.pinnedOnly ? "Star a room in its header to see it here." : "No matching rooms")
                                     .foregroundStyle(Ink.secondary).padding(8)
                             }
                             if chat.rooms.count >= count {

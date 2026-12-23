@@ -9,7 +9,8 @@ import LatticeKit
     var profile: String?
     var directory: DirectorySync?
     var active: Conversation?
-    var spaces = [Community]()
+    var graph = SpaceGraph([])
+    var spaces = [Community]() { didSet { graph = SpaceGraph(spaces) } }
     var spaceID: String?
     var space: Community? { spaces.first { $0.id == spaceID } }
     var rooms = [Channel]()
@@ -340,7 +341,7 @@ import LatticeKit
             }
         }
         spaces = [
-            Community("studio", "Studio", ["general", "announcements", "design", "development", "feedback", "photography"]),
+            Community("studio", "Studio", ["general", "announcements", "design", "development", "feedback", "photography", "lab"]),
             Community("lab", "Lab", ["development", "feedback"]),
             Community("music", "Listening Club", ["music", "weekend"]),
             Community("photo", "Photo Walks", ["photography", "weekend"])
