@@ -11,13 +11,16 @@ struct SpaceRail: View {
                 }.pointerStyle(.link).help("All rooms").accessibilityLabel("All rooms")
                     .indicator(chat.spaceID == nil && !chat.pinnedOnly)
                 Divider().frame(width: 32).padding(.vertical, 4)
-                ForEach(chat.folders.groups(chat.graph.roots, in: "spaces")) { group in
-                    if let folder = group.folder {
-                        spaceFolder(folder, spaces: group.items)
-                    } else {
-                        spaceButton(group.items[0], grouped: false)
+                let groups = chat.folders.groups(chat.graph.roots, in: "spaces")
+                VStack(spacing: 0) {
+                    ForEach(groups) { group in
+                        if let folder = group.folder {
+                            spaceFolder(folder, spaces: group.items)
+                        } else {
+                            spaceButton(group.items[0], grouped: false)
+                        }
                     }
-                }
+                }.environment(\.sidebarOrder, groups.map(\.id))
                 Divider().frame(width: 32).padding(.vertical, 4)
                 Button {
                     let starred = !chat.pinnedOnly
@@ -66,7 +69,7 @@ struct SpaceRail: View {
 
     private func spaceFolder(_ folder: SidebarFolder, spaces: [Community]) -> some View {
         let active = spaces.contains { $0.id == chat.spaceID }
-        return VStack(spacing: 8) {
+        return VStack(spacing: 0) {
             Button { chat.folders.toggle(folder.id) } label: {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12).fill(folder.expanded ? Ink.selected : Ink.box)
@@ -96,13 +99,12 @@ struct SpaceRail: View {
                     SpaceActivity(members: rooms, rooms: chat.rooms).allowsHitTesting(false)
                 }
             }
-            .folderHeader(chat, folder: folder, target: spaces[0].id)
+            .folderHeader(chat, folder: folder)
             .indicator(!folder.expanded && active)
             if folder.expanded {
                 ForEach(spaces) { space in spaceButton(space, grouped: true) }
             }
         }
-        .padding(.vertical, folder.expanded ? 4 : 0)
         .background {
             if folder.expanded { RoundedRectangle(cornerRadius: 16).fill(Ink.box).frame(width: 48) }
         }

@@ -16,7 +16,7 @@ struct RoomList: View {
         let channels = rooms.filter { !$0.isDirect && !$0.isVoice }
         return ScrollViewReader { reader in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     SpaceLinks(chat: chat)
                     if !direct.isEmpty || (chat.space == nil && !chat.pinnedOnly && chat.filter.isEmpty) {
                         HStack(spacing: 4) {
@@ -64,9 +64,10 @@ struct RoomList: View {
     @ViewBuilder private func rows(_ rooms: [Channel], section: String) -> some View {
         if chat.filter.isEmpty && !chat.pinnedOnly {
             let scope = section + "/" + (chat.spaceID ?? "")
-            ForEach(chat.folders.groups(rooms, in: scope)) { group in
+            let groups = chat.folders.groups(rooms, in: scope)
+            ForEach(groups) { group in
                 if let folder = group.folder {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Button { chat.folders.toggle(folder.id) } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: folder.expanded ? "chevron.down" : "chevron.right")
@@ -83,7 +84,7 @@ struct RoomList: View {
                             .contentShape(Rectangle())
                         }
                         .pointerStyle(.link).accessibilityValue(folder.expanded ? "Expanded" : "Collapsed")
-                        .folderHeader(chat, folder: folder, target: group.items[0].id)
+                        .folderHeader(chat, folder: folder)
                         if folder.expanded {
                             ForEach(group.items) { room in
                                 button(room).folderItem(chat, scope: scope, item: room.id, grouped: true)
@@ -95,9 +96,9 @@ struct RoomList: View {
                     let room = group.items[0]
                     button(room).folderItem(chat, scope: scope, item: room.id, grouped: false)
                 }
-            }
+            }.environment(\.sidebarOrder, groups.map(\.id))
         } else {
-            ForEach(rooms) { room in button(room) }
+            ForEach(rooms) { room in button(room).padding(.vertical, 1) }
         }
     }
 

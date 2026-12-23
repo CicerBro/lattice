@@ -30,7 +30,7 @@ InlinePlayback allocates its AVPlayer on demand. A retained SDK file handle owns
 
 ## Local organization and threads
 
-SidebarFolders projects a personal layout over the current SDK directory. It only groups items visible in the current section. It saves room IDs, folder names and expansion state to a local JSON file in the account directory, separate from the encrypted SDK database. Sign-out removes that directory. A process-local drag payload includes a session identifier to reject stale drops.
+SidebarFolders projects a personal layout over the current SDK directory. It only groups items visible in the current section. It saves room IDs, per-section order, folder names and expansion state to a local JSON file in the account directory, separate from the encrypted SDK database. Sign-out removes that directory. A process-local drag payload includes a session identifier to reject stale drops.
 
 Room and thread timelines share the SDK projection, rendering, search and pagination paths. Their draft keys and scroll anchors include the thread root where applicable. Text and reply targets persist in the SDK store. Files remain in memory or temporary local storage for this session.
 

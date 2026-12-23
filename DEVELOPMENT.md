@@ -6,11 +6,11 @@
 
 Run `./build.sh --open` with Swift 6.2 or newer. The first build downloads the pinned Matrix, LiveKit, WebRTC and Sparkle packages. The script installs a signed local build at `~/Applications/Lattice.app`. Quit a running copy before opening a rebuild. A full Xcode installation enables the Icon Composer asset compiler. Command Line Tools alone use the SVG icon fallback.
 
-For an isolated build, set `export LATTICE_APP_DIR="$PWD/work/install"` before running the build and test commands. Use **Explore local preview** or the disposable test server for automated checks. Never run them against a personal account.
+For an isolated build, set `export LATTICE_APP_DIR="$PWD/work/install"` before running the build and test commands. Use **Explore local preview** or the disposable test server for automated checks. Never run them against a personal account. Launching with `--preview` skips session restoration. Choosing **Exit preview** checks for a saved Matrix device before offering a new login. If another session was saved during sign-in, choose **Resume session**.
 
 ## Conversations
 
-- Drag a Space onto another Space, or a room onto another room in the same section, to group them. Drop onto an existing folder to add an item. Click the header to collapse it. Right-click the folder to rename or ungroup it. Right-click a grouped room or Space to remove it from the folder. The local layout is saved with the session and removed at sign-out. Search and starred views stay flat.
+- Drag a room, Space or folder toward the top or bottom of a row in the same section. A line marks where it will move. To group two items, drop one on the center of the other. You can also drag onto a folder, reorder items inside it or drag an item back out. Click the header to collapse it. Right-click the folder to rename or ungroup it. Right-click a grouped room or Space to remove it from the folder. The local layout is saved with the session and removed at sign-out. Search and starred views stay flat.
 - Press ⌘K to switch between joined rooms and direct messages across Spaces. Use the arrow keys and Return, or Escape to cancel. The sidebar field filters the current list.
 - Right-click a message to reply, react, jump to the original, or start a thread. The speech bubbles in the header open the thread browser. Press ⌘[ to return to the room. Drafts are separate for each thread. A failed message has retry and discard actions.
 - Press ⌘F to search locally by sender or text. Search older loads up to five more pages per request. Room and thread bookmarks retain up to 128 reading positions during this session.

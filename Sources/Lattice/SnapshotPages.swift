@@ -16,8 +16,14 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
             if page == "folders" {
-                chat.folders.move("photo", onto: "music", in: "spaces")
-                chat.folders.move("development", onto: "design", in: "channels/studio")
+                chat.folders.drop("photo", .onto, "music", in: "spaces", visible: chat.graph.roots.map(\.id))
+                let ids = chat.filtered.filter { !$0.isDirect && !$0.isVoice }.map(\.id)
+                chat.folders.drop("development", .onto, "design", in: "channels/studio", visible: ids)
+                for folder in chat.folders.folders {
+                    let rail = folder.scope == "spaces"
+                    let target = rail ? "studio" : "general"
+                    chat.folders.drop(folder.id.uuidString, .before, target, in: folder.scope, visible: [target, folder.id.uuidString])
+                }
                 for folder in chat.folders.folders {
                     chat.folders.rename(folder.id, to: folder.scope == "spaces" ? "Clubs" : "Projects")
                 }
