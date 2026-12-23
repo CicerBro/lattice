@@ -200,8 +200,24 @@ func verify() async throws {
     let enabled = await b.security()
     require(enabled.hasBackup == true && !enabled.canSetUp, "existing backup protected")
     let recovering = try await Account.login(server, username: "ben", password: password, root: root)
+    try await b.setFavourite(room, value: true)
+    for await change in second.updates {
+        guard case let .list(diff) = change else { continue }
+        inbox.apply(diff)
+        if inbox.contains(where: { $0.id == room && $0.favourite }) { break }
+    }
+    print("PASS favourite reflected in room updates")
     let recoverySync = try await recovering.sync()
-    await waitForRoom(recoverySync, id: room)
+    var favourites = await waitForRoom(recoverySync, id: room)
+    if !favourites.contains(where: { $0.id == room && $0.favourite }) {
+        for await change in recoverySync.updates {
+            guard case let .list(diff) = change else { continue }
+            favourites.apply(diff)
+            if favourites.contains(where: { $0.id == room && $0.favourite }) { break }
+        }
+    }
+    require(favourites.contains { $0.id == room && $0.favourite }, "favourite restored on a new device")
+    try await recovering.setFavourite(room, value: false)
     require(!(await recovering.security()).canSetUp, "second device cannot replace recovery")
     do {
         try await recovering.recover("invalid")

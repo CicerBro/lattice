@@ -193,10 +193,10 @@ struct Workspace: View {
                     Image(systemName: "lock.fill").foregroundStyle(.green).help("End-to-end encrypted")
                 }
                 Button {
-                    if !chat.pinned.insert(room.id).inserted { chat.pinned.remove(room.id) }
+                    chat.toggleFavourite(room.id)
                 } label: {
                     Image(systemName: chat.pinned.contains(room.id) ? "star.fill" : "star")
-                }.help("Toggle star for this session")
+                }.help(chat.pinned.contains(room.id) ? "Remove from favourites" : "Add to favourites")
                 Button { info.toggle() } label: { Image(systemName: "info.circle") }
                     .help("Room details")
                     .popover(isPresented: $info) {

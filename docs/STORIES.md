@@ -131,14 +131,14 @@ Status: done
 ### S-23 Persistent favourites
 UX: Star rooms and see that choice on the next Matrix sync.
 - [self] Verify the Matrix favourite flag after reopening the account.
-Status: doing
+Status: done
 
 # Milestone 6
 
 ### S-24 Invitations and conversations
 UX: Use the plus button to accept or decline invitations, start encrypted direct chats and create or join rooms.
 - [self] Test membership, invitation responses and direct room reuse on loopback.
-Status: todo
+Status: doing
 
 ### S-25 Room management
 UX: Use room details to rename a room, change its topic, invite someone or confirm leaving.

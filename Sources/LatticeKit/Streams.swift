@@ -53,6 +53,7 @@ private func project(_ room: Room) async -> Channel {
         return Channel(room.id(), room.displayName() ?? room.rawName() ?? room.id(), room.topic() ?? "", avatar: room.avatarUrl())
     }
     var channel = Channel(info.id, info.displayName ?? info.rawName ?? info.id, info.topic ?? "", avatar: info.avatarUrl)
+    channel.favourite = info.isFavourite
     channel.unread = info.numUnreadMessages
     channel.mentions = info.numUnreadMentions
     channel.markedUnread = info.isMarkedUnread

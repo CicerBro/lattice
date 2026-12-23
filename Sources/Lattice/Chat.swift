@@ -131,6 +131,7 @@ import LatticeKit
                         ensureSelection()
                     case .list(let edits):
                         rooms.apply(edits)
+                        pinned = Set(rooms.lazy.filter(\.favourite).map(\.id))
                         ensureSelection()
                         LocalAlerts.shared.route()
                     }
