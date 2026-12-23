@@ -26,7 +26,7 @@ Calls require a MatrixRTC deployment advertising a compatible LiveKit service. T
 
 ## Local release
 
-After verifying the release build, run `tools/package.sh`. It packages the installed app, hashes the ZIP and validates the signature on the extracted copy. The output goes to `work/releases` by default. Use `LATTICE_APP_DIR` consistently for a staged build and its tests. The default release is for local use. A public release still needs distribution signing, notarization and a review of third-party notices.
+After verifying the release build, run `tools/package.sh`. It packages the installed app, hashes the ZIP and validates the signature on the extracted copy. The output goes to `work/releases` by default. Use `LATTICE_APP_DIR` consistently for a staged build and its tests. The default signature is ad hoc. The v0.10.1 GitHub release uses this signature and is not notarized. For Developer ID distribution, sign with a Developer ID Application identity, notarize and staple the app before packaging, and review the bundled third-party notices.
 
 Swift Package Manager resolves the pinned Matrix Swift bindings in `.build/checkouts/matrix-rust-components-swift`. The package downloads MatrixSDKFFI.xcframework to `.build/artifacts/matrix-rust-components-swift/MatrixSDKFFI`. Its macOS static archive is linked into the executable. Launching the installed app does not require the project, the checkout or a Rust toolchain.
 

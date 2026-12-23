@@ -9,6 +9,7 @@ plutil -lint "$info"
 [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == local.matrixmacos.Lattice ]]
 [[ -s "$app/Contents/Resources/MatrixRustSDK-LICENSE.txt" ]]
 [[ -s "$app/Contents/Resources/Sparkle-LICENSE.txt" ]]
+[[ -s "$app/Contents/Resources/WebRTC-LICENSE.txt" ]]
 [[ -x "$app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate" ]]
 [[ -s "$app/Contents/Frameworks/libLatticeMedia.dylib" ]]
 [[ -s "$app/Contents/Frameworks/LiveKitWebRTC.framework/LiveKitWebRTC" ]]

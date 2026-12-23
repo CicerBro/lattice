@@ -8,7 +8,7 @@
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.10.0</string>
+<key>CFBundleShortVersionString</key><string>0.10.1</string>
 <key>CFBundleVersion</key><string>__BUILD__</string>
 <key>SUFeedURL</key><string>https://github.com/CicerBro/lattice/releases/latest/download/appcast.xml</string>
 <key>SUPublicEDKey</key><string>jpl1OY5s5wICXoaOv5avyDNSRv1LqGihnjypNpyb+2o=</string>

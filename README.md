@@ -1,33 +1,43 @@
 # Lattice
 
-**A native Matrix chat app for Mac, built with Swift, SwiftUI and Rust.**
+A native Matrix client for Mac, built with SwiftUI, AppKit and the Matrix Rust SDK.
 
-![Lattice in dark mode showing the Studio Space, a conversation in #general, an image attachment, reactions and a thread](screenshots/lattice-dark.png)
+**[Download Lattice for Apple silicon](https://github.com/CicerBro/lattice/releases/latest)** · macOS 26 or later · [Build from source](DEVELOPMENT.md#build-and-launch)
 
-## Lightweight by design
+![Lattice in dark mode with Spaces, a room folder, an image and a thread](screenshots/lattice-dark.png)
 
-Lattice runs natively on your Mac to keep chat fast and avoid Electron’s extra RAM overhead.
+## Install
 
-In a local test of Lattice 0.7.0 on Apple silicon, **RAM use averaged 114 MB** across five checkpoints during 500 room switches. For 95% of switches, the app received the first message data in **under 79 ms**. Memory can briefly spike higher, especially at launch. [See the measurements](DEVELOPMENT.md#performance-measurements).
+Download the **arm64 ZIP** from [GitHub Releases](https://github.com/CicerBro/lattice/releases/latest), unzip it and drag **Lattice** into Applications. The matching `.sha256` file contains the archive checksum.
 
-## Features
+**Lattice v0.10.1 is ad hoc signed and has no Apple notarization.** macOS may block the first launch. Review [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445) or [build locally](DEVELOPMENT.md#build-and-launch).
 
-- **Spaces and direct messages.** Organize rooms by community, star favourites and see where you’ve been mentioned.
-- **Replies and threads.** Follow a side conversation, jump to the original message or pick up where you left off.
-- **Message tools.** Format text with Markdown, mention people with @, react with emoji and edit sent messages.
-- **Photos and files.** Paste a screenshot, drag in a file or play audio and video right in the conversation.
-- **Search.** Press **⌘K** to find a room or **⌘F** to search messages and senders, including older history.
-- **Private conversations.** Verify devices, restore backed-up encrypted history and choose whether to share read receipts.
-- **Mac notifications.** Get alerts for mentions, mute individual rooms or keep notifications off.
+Choose **Explore local preview** to try Lattice without an account. To sign in, you need a Matrix homeserver that supports password login and Sliding Sync. Leaving preview resumes your saved session when available.
 
-## Get started
+Choose **Lattice → Check for Updates** to check GitHub Releases. Automatic checks are opt-in under **Settings → Updates**. Sparkle verifies the signed update feed and archive.
 
-Lattice requires **macOS 26 or later**. The first download will be available on [GitHub Releases](https://github.com/CicerBro/lattice/releases).
+## Using Lattice
 
-Once it’s available, open the DMG or unzip the ZIP file, then drag **Lattice** into your **Applications** folder.
+- **Organize conversations.** Drag a room or Space onto another to create a folder. Drop at a row’s edge to reorder items or move a whole folder. Layouts are local to the session and cleared on sign-out.
+- **Move between rooms.** Press **⌘K** to jump across Spaces and DMs. Press **⌘F** to search decrypted messages and load older history in batches.
+- **Follow a discussion.** Reply in a thread, jump to the original message, mention members and react with emoji. Rooms and threads keep separate text drafts.
+- **Share media.** Paste a screenshot or drop a file into the composer. Zoom images, save originals and play audio or video inline.
+- **Manage interruptions.** Set room notification preferences and choose whether to send typing indicators and read receipts.
 
-Open Lattice and choose **Explore local preview** to try it without an account. To sign in, enter your Matrix server address, username and password. Your server needs to support password login and Sliding Sync.
+## Devices and encrypted history
 
-**Missing older encrypted messages?** Keep your other device signed in. Open **Settings → Account** to verify this Mac or [restore your history with a recovery key](DEVELOPMENT.md#device-verification-and-recovery).
+Press **⌘,** and open **Account → Devices**. The first row identifies this Mac. Each session shows its device ID and, when supplied by the homeserver, the last IP address and time seen. **Refresh Devices** requests the latest data. A [Matrix session’s last-seen details](https://spec.matrix.org/v1.17/client-server-api/#get_matrixclientv3devices) can lag by a few minutes. A shared network, proxy or VPN can make several devices show the same address.
+
+If older messages are unreadable, keep any device that can still read them signed in. Under **Account → Security**, verify this Mac with that device or [restore a backup with your recovery key](DEVELOPMENT.md#device-verification-and-recovery).
+
+## Voice and video
+
+Join a persistent voice channel in a Space without ringing everyone. Opening a channel shows the lobby. LiveKit and WebRTC load only when you join. Choose audio only or turn on video. Lattice subscribes to visible video tiles.
+
+Calls require a compatible MatrixRTC and LiveKit deployment. Media is encrypted in transit, but the media server can access it. Lattice blocks calls in encrypted rooms until end-to-end media encryption is supported.
+
+## Performance
+
+In two local Synapse tests of v0.10.0, Lattice used 108 and 117 MiB three seconds after 500 room switches. The highest sampled footprint was 309 MiB. A separate test with one synthetic video stream measured 88 MiB before joining, 277 MiB during playback and 89 MiB after disconnecting. [See the test setup and measurements](DEVELOPMENT.md#performance-measurements).
 
 [Developer guide](DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md)

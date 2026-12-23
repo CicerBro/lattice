@@ -15,5 +15,7 @@ ditto "$bin/LiveKit_LiveKit.bundle" "$resources/LiveKit_LiveKit.bundle"
 for name in client-sdk-swift webrtc-xcframework livekit-ffi-xcframework; do
     install -m 644 ".build/checkouts/$name/LICENSE" "$resources/$name-LICENSE.txt"
 done
+install -m 644 .build/artifacts/webrtc-xcframework/LiveKitWebRTC/LiveKitWebRTC.xcframework/LICENSE "$resources/WebRTC-LICENSE.txt"
+install -m 644 .build/checkouts/client-sdk-swift/Sources/LiveKit/Broadcast/NOTICE "$resources/LiveKit-Broadcast-NOTICE.txt"
 install -m 644 .build/checkouts/client-sdk-swift/NOTICE "$resources/LiveKit-NOTICE.txt"
 install -m 644 .build/checkouts/client-sdk-swift/Sources/CLiveKitProto/LICENSE-nanopb.txt "$resources/"
