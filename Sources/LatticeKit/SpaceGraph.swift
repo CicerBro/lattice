@@ -24,7 +24,7 @@ package struct SpaceGraph: Sendable {
         let nodes = Dictionary(spaces.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.nodes = nodes
         for space in spaces {
-            for id in space.members where nodes[id] != nil && id != space.id {
+            for id in space.members where id != space.id {
                 parents[id, default: []].append(space.id)
             }
         }
@@ -43,6 +43,9 @@ package struct SpaceGraph: Sendable {
         }
         self.roots = roots
     }
+
+    package func space(_ id: String) -> Community? { nodes[id] }
+    package func hasParent(_ id: String) -> Bool { parents[id] != nil }
 
     package func children(_ id: String) -> [Community] {
         guard let node = nodes[id] else { return [] }

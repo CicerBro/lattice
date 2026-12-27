@@ -12,7 +12,7 @@ private func snapshotHost<Content: View>(rootView: Content) -> NSHostingView<Con
 func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window: NSWindow, content: NSView) async {
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "tabs", "starred", "nested", "details", "hub", "invites", "discover", "spaces", "no-spaces", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
+        for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "tabs", "people", "outside", "favourites", "nested", "details", "hub", "invites", "discover", "spaces", "no-spaces", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             if page == "activity" {
                 preferences.alerts = .directAndMentions
@@ -34,9 +34,9 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 content.addSubview(surface)
             }
             if page == "folders" {
-                chat.mute(.space("music"), until: .distantFuture)
+                chat.mute(.space("listening"), until: .distantFuture)
                 chat.mute(.room("development"), until: .now.addingTimeInterval(900))
-                chat.folders.drop("photo", .onto, "music", in: "spaces", visible: chat.graph.roots.map(\.id))
+                chat.folders.drop("photo", .onto, "listening", in: "spaces", visible: chat.graph.roots.map(\.id))
                 let ids = chat.filtered.filter { !$0.isDirect && !$0.isVoice }.map(\.id)
                 chat.folders.drop("development", .onto, "design", in: "channels/studio", visible: ids)
                 for folder in chat.folders.folders {
@@ -52,7 +52,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 for folder in chat.folders.folders { chat.folders.toggle(folder.id) }
             }
             if page == "switcher" {
-                chat.mute(.space("music"), until: nil)
+                chat.mute(.space("listening"), until: nil)
                 chat.mute(.room("development"), until: nil)
                 chat.folders = SidebarFolders()
                 surface = snapshotHost(rootView: RoomSwitcher(chat: chat))
@@ -108,11 +108,12 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 }
                 guard chat.roomTabs.count == chat.rooms.count else { exit(127) }
             }
-            if page == "starred" {
-                chat.chooseSpace(nil)
-                chat.pinnedOnly = true
-                chat.select("general")
+            if page == "people" { chat.chooseScope(.people) }
+            if page == "outside" {
+                chat.chooseScope(.outside)
+                guard chat.filtered.map(\.id) == ["book-club"] else { exit(141) }
             }
+            if page == "favourites" { chat.chooseScope(.favourites) }
             if page == "nested" {
                 chat.chooseSpace("lab")
                 guard chat.filtered.count == 2, chat.graph.parents(of: "lab").first?.id == "studio" else { exit(46) }

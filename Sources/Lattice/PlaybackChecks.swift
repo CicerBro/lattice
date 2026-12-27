@@ -2,7 +2,7 @@ import AVKit
 import LatticeKit
 
 func checkPlayback(_ chat: Chat, content: NSView, video: URL, snapshot: String) async {
-    chat.chooseSpace("music")
+    chat.chooseSpace("listening")
     chat.select("music")
     let audio = URL(filePath: "/System/Library/Sounds/Glass.aiff")
     chat.posts[0].attachment = Attachment(local: audio)

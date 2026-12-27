@@ -38,8 +38,8 @@ struct Workspace: View {
                     if let room = chat.current {
                         conversation(room)
                     } else {
-                        ContentUnavailableView(chat.space == nil ? "No joined rooms yet" : "No joined rooms in this Space", systemImage: "number",
-                                               description: Text("Rooms appear here as your account syncs."))
+                        ContentUnavailableView(chat.scope.emptyTitle, systemImage: chat.scope.symbol,
+                                               description: Text(chat.scope.emptyHint))
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).gridProbe("conversation", area: "chat", edge: nil)
             }
@@ -89,8 +89,9 @@ struct Workspace: View {
                 Divider()
                 VStack(spacing: 0) {
                     HStack {
-                        Text(chat.pinnedOnly ? "Starred rooms" : chat.space?.title ?? "All rooms")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1)
+                        Text(chat.space?.title ?? chat.scope.title)
+                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .lineLimit(chat.scope == .outside ? 2 : 1)
                         Spacer()
                         Text("\(chat.filtered.count)").foregroundStyle(Ink.secondary).monospacedDigit()
                     }.padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry

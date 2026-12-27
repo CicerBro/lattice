@@ -16,6 +16,7 @@ enum Sample {
         }(),
         Channel("music", "music", "On repeat"),
         Channel("weekend", "weekend", "Off the clock"),
+        Channel("book-club", "Book club", "What are you reading?"),
         {
             var room = Channel("mira-direct", "Mira", avatar: "mira")
             room.isDirect = true

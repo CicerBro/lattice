@@ -44,7 +44,39 @@ private func checkSidebarActions() async throws {
     print("PASS persistent, overlapping and expired mutes follow Space membership")
 }
 
+private func checkBuiltInGroups() {
+    let chat = Chat()
+    chat.preview = true
+    var dm = Channel("dm", "Mira")
+    dm.isDirect = true
+    chat.rooms = [dm, Channel("one", "Book club"), Channel("two", "Design"), Channel("three", "Studio")]
+    chat.spaces = [Community("top", "Top", ["two", "sub"]), Community("sub", "Nested", ["three"])]
+    chat.pinned = ["dm", "two"]
+    chat.chooseScope(.people)
+    guard chat.filtered.map(\.id) == ["dm"], chat.selected == "dm" else { exit(132) }
+    chat.chooseScope(.favourites)
+    guard chat.filtered.map(\.id) == ["dm", "two"], chat.selected == "dm" else { exit(133) }
+    chat.toggleFavourite("dm")
+    guard chat.selected == "two" else { exit(134) }
+    chat.toggleFavourite("two")
+    guard chat.filtered.isEmpty, chat.selected == nil, chat.scope == .favourites else { exit(135) }
+    chat.chooseScope(.outside)
+    guard chat.filtered.map(\.id) == ["one"], chat.selected == "one" else { exit(136) }
+    chat.filter = "Design"
+    guard chat.filtered.isEmpty else { exit(137) }
+    chat.chooseSpace("sub")
+    guard chat.filtered.map(\.id) == ["three"], chat.selected == "three", chat.filter.isEmpty else { exit(138) }
+    chat.chooseScope(.people)
+    chat.select("one")
+    guard chat.scope == .home, chat.filtered == chat.rooms else { exit(139) }
+    chat.spaces = []
+    chat.chooseScope(.outside)
+    guard chat.filtered.map(\.id) == ["one", "two", "three"] else { exit(140) }
+    print("PASS Home, Favourites, People and rooms outside nested Spaces")
+}
+
 func checkActivity(_ chat: Chat, table: NSTableView) async {
+    checkBuiltInGroups()
     do { try await checkSidebarActions() }
     catch { print("FAIL sidebar actions", error); exit(118) }
     var filter = AlertFilter()
@@ -62,10 +94,10 @@ func checkActivity(_ chat: Chat, table: NSTableView) async {
           !filter.accepts("mention", mention: true, mode: .all, visible: false),
           filter.accepts("message", mention: false, mode: .all, visible: false)
     else { print("FAIL alert policy"); exit(38) }
-    chat.pinnedOnly = true
+    chat.chooseScope(.favourites)
     chat.filter = "other room"
-    guard !chat.openAlert("missing"), chat.selected == "music",
-          chat.openAlert("development"), chat.selected == "development",
+    guard !chat.openAlert("missing"), chat.scope == .favourites,
+          chat.openAlert("development"), chat.selected == "development", chat.scope == .home,
           chat.filtered.contains(where: { $0.id == "development" }),
           chat.current?.hasUnread == true else { print("FAIL notification route"); exit(39) }
     guard chat.openAlert("general", thread: "general8"), chat.threadRoot == "general8",

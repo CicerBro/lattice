@@ -6,10 +6,12 @@ struct SpaceRail: View {
     var body: some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 8) {
-                Button { chat.chooseSpace(nil) } label: {
-                    Mark().frame(width: 40, height: 40)
-                }.pointerStyle(.link).help("All rooms").accessibilityLabel("All rooms")
-                    .indicator(chat.spaceID == nil && !chat.pinnedOnly)
+                VStack(spacing: 4) {
+                    groupButton(.home)
+                    groupButton(.favourites)
+                    groupButton(.people)
+                    groupButton(.outside)
+                }
                 Divider().frame(width: 32).padding(.vertical, 4)
                 Button { chat.hub = .spaces } label: {
                     VStack(spacing: 4) {
@@ -30,17 +32,6 @@ struct SpaceRail: View {
                     }
                 }.environment(\.sidebarOrder, groups.map(\.id))
                 Divider().frame(width: 32).padding(.vertical, 4)
-                Button {
-                    let starred = !chat.pinnedOnly
-                    chat.chooseSpace(nil)
-                    chat.pinnedOnly = starred
-                    if starred, let room = chat.filtered.first { chat.select(room.id) }
-                } label: {
-                    Image(systemName: chat.pinnedOnly ? "star.fill" : "star")
-                        .font(.system(size: 18)).foregroundStyle(chat.pinnedOnly ? Ink.accent : .primary)
-                        .frame(width: 40, height: 40)
-                        .background(Ink.box, in: RoundedRectangle(cornerRadius: 12))
-                }.pointerStyle(.link).help("Starred rooms").accessibilityLabel("Starred rooms")
                 Button { chat.hub = chat.invitations.isEmpty ? .direct : .invites } label: {
                     Image(systemName: "plus").font(.title2).foregroundStyle(Ink.accent)
                         .frame(width: 40, height: 40)
@@ -56,6 +47,26 @@ struct SpaceRail: View {
                 .keyboardShortcut("n").accessibilityLabel("Rooms and Spaces")
             }.padding(.vertical, 8)
         }.scrollIndicators(.hidden).frame(width: 68)
+    }
+
+    private func groupButton(_ scope: RoomScope) -> some View {
+        let active = chat.scope == scope
+        return Button { chat.chooseScope(scope) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: scope.symbol).font(.system(size: 18)).frame(height: 20)
+                Text(scope == .outside ? "Outside" : scope.title)
+                    .font(.system(size: 11, weight: .medium, design: .rounded)).lineLimit(1)
+            }
+            .foregroundStyle(active ? Ink.accent : Ink.secondary)
+            .frame(width: 60, height: 48)
+            .background(active ? Ink.selected : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .pointerStyle(.link)
+        .indicator(active)
+        .help(scope.title)
+        .accessibilityLabel(scope.title)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func avatar(_ space: Community, size: CGFloat) -> some View {

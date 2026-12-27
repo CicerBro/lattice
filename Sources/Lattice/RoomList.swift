@@ -25,7 +25,7 @@ struct RoomList: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     SpaceLinks(chat: chat)
-                    if !direct.isEmpty || (chat.space == nil && !chat.pinnedOnly && chat.filter.isEmpty) {
+                    if !direct.isEmpty || ((chat.scope == .home || chat.scope == .people) && chat.filter.isEmpty) {
                         HStack(spacing: 4) {
                             heading("Direct messages")
                             Spacer()
@@ -49,7 +49,7 @@ struct RoomList: View {
                         rows(voice, section: "voice")
                     }
                     if rooms.isEmpty {
-                        Text(chat.pinnedOnly ? "Star a room in its header to see it here." : "No matching rooms")
+                        Text(chat.filter.isEmpty ? chat.scope.emptyTitle : "No matching rooms")
                             .foregroundStyle(Ink.secondary).padding(8)
                     }
                     if chat.rooms.count >= count {
@@ -69,7 +69,7 @@ struct RoomList: View {
     }
 
     @ViewBuilder private func rows(_ rooms: [Channel], section: String) -> some View {
-        if chat.filter.isEmpty && !chat.pinnedOnly {
+        if chat.filter.isEmpty && chat.scope.usesFolders {
             let scope = section + "/" + (chat.spaceID ?? "")
             let groups = chat.folders.groups(rooms, in: scope)
             ForEach(groups) { group in

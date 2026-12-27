@@ -126,7 +126,7 @@ struct VoiceRoomSheet: View {
                 open(id)
             } catch VoiceRoomError.linkFailed(let id) {
                 unlinked = id
-                issue = "The room was created but couldn’t be linked to this Space. Retry linking or find it in All rooms."
+                issue = "The room was created but couldn’t be linked to this Space. Retry linking or find it in Home."
             } catch VoiceRoomError.permission {
                 issue = "You no longer have permission to add rooms to this Space."
             } catch {

@@ -19,6 +19,7 @@ extension Chat {
         let value = !pinned.contains(id)
         if preview {
             if value { pinned.insert(id) } else { pinned.remove(id) }
+            if scope == .favourites { ensureSelection() }
         } else if let account {
             Task {
                 do { try await account.setFavourite(id, value: value) }

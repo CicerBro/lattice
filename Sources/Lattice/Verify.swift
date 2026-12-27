@@ -163,7 +163,7 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     row.media.download = save
     guard requested == media else { print("FAIL attachment save action"); exit(31) }
     print("PASS Return sends a file and its timeline button requests the correct download")
-    chat.chooseSpace("music")
+    chat.chooseSpace("listening")
     guard chat.filtered.count == 2, chat.current?.id == "music" else { exit(27) }
     await checkActivity(chat, table: list)
     chat.chooseSpace(nil)

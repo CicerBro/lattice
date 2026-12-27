@@ -26,8 +26,12 @@ import LatticeKit
     var readTasks = [SidebarTarget: Task<Void, Never>]()
     var graph = SpaceGraph([]) { didSet { mutes.graph = graph } }
     var spaces = [Community]() { didSet { graph = SpaceGraph(spaces) } }
-    var spaceID: String?
-    var space: Community? { spaces.first { $0.id == spaceID } }
+    private(set) var scope: RoomScope = .home
+    var spaceID: String? {
+        if case .space(let id) = scope { return id }
+        return nil
+    }
+    var space: Community? { spaceID.flatMap { graph.space($0) } }
     var rooms = [Channel]()
     var invitations = [Channel]()
     var hub: RoomTask?
@@ -72,7 +76,6 @@ import LatticeKit
     var roomError = false
     @ObservationIgnored private var watching: Task<Void, Never>?
     var filter = ""
-    var pinnedOnly = false
     var pinned = Set<String>()
     var jump = 0
     var switchingRooms = false
@@ -84,10 +87,18 @@ import LatticeKit
     var current: Channel? { rooms.first { $0.id == selected } }
     var user: String { account?.credentials.user ?? "@robin:studio.local" }
     var joined: Bool { preview || account != nil }
+    private func includes(_ room: Channel) -> Bool {
+        switch scope {
+        case .home: true
+        case .favourites: pinned.contains(room.id)
+        case .people: room.isDirect
+        case .outside: !room.isDirect && !graph.hasParent(room.id)
+        case .space: space?.members.contains(room.id) == true
+        }
+    }
+
     var filtered: [Channel] {
-        let visible = space?.members
-        return rooms.filter { (visible?.contains($0.id) ?? true) && (!pinnedOnly || pinned.contains($0.id)) &&
-            (filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter)) }
+        rooms.filter { includes($0) && (filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter)) }
     }
 
     private let vault: Vault
@@ -208,7 +219,7 @@ import LatticeKit
                         if alerts == nil {
                             alerts = Task { await LocalAlerts.shared.listen(service, device: client.credentials.device) }
                         }
-                        if space == nil { spaceID = nil }
+                        if spaceID != nil, space == nil { scope = .home }
                         ensureSelection()
                         if let pendingRoom { openWhenJoined(pendingRoom) }
                     case .list(let edits):
@@ -275,7 +286,7 @@ import LatticeKit
         showingMembers = false
         preview = false
         spaces = []
-        spaceID = nil
+        scope = .home
         rooms = []
         invitations = []
         pendingRoom = nil
@@ -295,19 +306,20 @@ import LatticeKit
         replies = [:]
         pinned = []
         filter = ""
-        pinnedOnly = false
     }
 
     func ensureSelection() {
-        let visible = space?.members
-        if let room = current, visible?.contains(room.id) ?? true { return }
-        if let room = rooms.first(where: { visible?.contains($0.id) ?? true }) { select(room.id) }
+        if let room = current, includes(room) { return }
+        if let room = rooms.first(where: { includes($0) }) { select(room.id) }
         else { selected = nil }
     }
 
     func chooseSpace(_ id: String?) {
-        spaceID = id
-        pinnedOnly = false
+        chooseScope(id.map(RoomScope.space) ?? .home)
+    }
+
+    func chooseScope(_ next: RoomScope) {
+        scope = next
         filter = ""
         ensureSelection()
     }
@@ -339,9 +351,11 @@ import LatticeKit
             }
         }
 
-        if space?.members.contains(id) == false { spaceID = nil }
-        if pinnedOnly && !pinned.contains(id) { pinnedOnly = false }
-        if !pinnedOnly && filter.isEmpty && !folders.folders.isEmpty,
+        if scope != .home, let room = rooms.first(where: { $0.id == id }), !includes(room) {
+            scope = .home
+            filter = ""
+        }
+        if scope.usesFolders && filter.isEmpty && !folders.folders.isEmpty,
            let room = rooms.first(where: { $0.id == id }) {
             let section = room.isVoice ? "voice" : room.isDirect ? "direct" : "channels"
             let scope = section + "/" + (spaceID ?? "")
@@ -530,10 +544,10 @@ import LatticeKit
         spaces = [
             Community("studio", "Studio", ["general", "announcements", "design", "development", "feedback", "photography", "lab", "studio-lounge"]),
             Community("lab", "Lab", ["development", "feedback"]),
-            Community("music", "Listening Club", ["music", "weekend"]),
+            Community("listening", "Listening Club", ["music", "weekend"]),
             Community("photo", "Photo Walks", ["photography", "weekend"])
         ]
-        spaceID = "studio"
+        scope = .space("studio")
         pinned = ["general", "design"]
         for room in rooms { history[room.id] = Sample.messages(room) }
         seedPreviewThread()

@@ -59,7 +59,7 @@ final class Pictures {
     @concurrent nonisolated static func sample(_ id: String) async throws -> CGImage? {
         let options = ["mira":"Animals/Parrot", "theo":"Animals/Owl", "jules":"Nature/Lightning",
                        "@robin:studio.local":"Animals/Penguin", "studio":"Nature/Earth",
-                       "lab":"Flowers/Dahlia", "music":"Instruments/Guitar", "photo":"Animals/Zebra"]
+                       "lab":"Flowers/Dahlia", "listening":"Instruments/Guitar", "photo":"Animals/Zebra"]
         guard let path = options[id] else { return nil }
         let data = try Data(contentsOf: URL(filePath: "/Library/User Pictures/\(path).heic"))
         return Decode.thumbnail(data, limit: 96)
