@@ -23,6 +23,8 @@ Choose **Lattice → Check for Updates** to check GitHub Releases. Automatic che
 - **Follow a discussion.** Reply in a thread, jump to the original message, mention members and react with emoji. Rooms and threads keep separate text drafts.
 - **Share media.** Paste a screenshot or drop a file into the composer. Zoom images, save originals and play audio or video inline.
 - **Get DM alerts.** Notifications are off by default. In Settings → Activity, set **Notify me** to **DMs and mentions** and allow notifications when macOS asks. Lattice respects Matrix notification rules and skips alerts for the conversation you’re viewing.
+- **Choose what alerts reveal.** Turn on **Show message previews** in Settings → Activity to include message text or attachment captions. Previews may appear on the Lock Screen. Turn the switch off to keep future alerts generic.
+- **See who’s read a message.** Click the small avatars on the right of a message to see who read it and when. Matrix shows each reader’s latest shared position. You can choose whether to share yours in Settings → Activity.
 - **Manage interruptions.** Right-click a channel or Space to mark it as read or mute notifications on this Mac for 15, 30, or 60 minutes, one day, or forever. Right-click again to unmute. Space actions include channels in nested Spaces.
 
 ## Devices and encrypted history

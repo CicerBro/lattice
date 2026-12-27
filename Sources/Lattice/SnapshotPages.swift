@@ -14,7 +14,10 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
         preferences.theme = dark ? .dark : .light
         for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "tabs", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
-            if page == "activity" { preferences.alerts = .directAndMentions }
+            if page == "activity" {
+                preferences.alerts = .directAndMentions
+                preferences.showNotificationPreviews = dark
+            }
             var surface = content
             if page == "devices" {
                 let sample = """
@@ -194,6 +197,19 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 exit(33)
             }
             capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
+            if page == "rooms" {
+                guard let table = content.find(NSTableView.self),
+                      let cell = table.view(atColumn: 0, row: chat.posts.count, makeIfNecessary: false) as? MessageCell,
+                      let receipts = cell.receipts, receipts.frame.minX > cell.body.frame.maxX,
+                      cell.hitTest(receipts.convert(NSPoint(x: 12, y: 12), to: cell.superview)) === receipts
+                else { print("FAIL read receipt placement"); exit(130) }
+                receipts.performClick(nil)
+                try? await Task.sleep(for: .milliseconds(350))
+                guard let card = receipts.popover, card.isShown, let view = card.contentViewController?.view
+                else { print("FAIL read receipt popover"); exit(131) }
+                capture(view, at: "\(dir)/readers-\(dark ? "dark" : "light").png")
+                card.close()
+            }
             if ["devices", "edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover"].contains(page) { surface.removeFromSuperview() }
             if page == "tabs" {
                 chat.select("mira-direct")

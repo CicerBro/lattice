@@ -145,8 +145,14 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     post.threadCount = Int(clamping: content.threadSummary?.numReplies() ?? 0)
     if case .eventId(let id) = event.eventOrTransactionId,
        case .message = content.kind { post.receiptID = id }
-    if event.isOwn {
-        post.readers = event.readReceipts.count - (event.readReceipts[user] == nil ? 0 : 1)
+    if post.receiptID != nil {
+        post.readers = event.readReceipts.compactMap { id, receipt -> MessageReader? in
+            guard id != user, id != event.sender else { return nil }
+            return MessageReader(id, date: receipt.timestamp.map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        }.sorted {
+            if $0.date == $1.date { return $0.id < $1.id }
+            return ($0.date ?? .distantPast) > ($1.date ?? .distantPast)
+        }
     }
     if case .ready(_, _, let url, _, _) = event.senderProfile { post.avatar = url }
     if case .message(let message) = content.kind {
@@ -278,7 +284,7 @@ package final class DirectorySync: Sendable {
     package let alerts: AsyncStream<RoomAlert>
     package let updates: AsyncStream<SyncChange>
 
-    fileprivate init(_ client: Client) async throws {
+    fileprivate init(_ client: Client, includePreviews: @escaping @Sendable () -> Bool) async throws {
         let (stream, sink) = AsyncStream<SyncChange>.makeStream()
         updates = stream
         // Preserve indexed diff order while reading the SDK's async room summaries.
@@ -312,7 +318,8 @@ package final class DirectorySync: Sendable {
         }
         let (alerts, sender) = AsyncStream<RoomAlert>.makeStream(bufferingPolicy: .bufferingNewest(64))
         self.alerts = alerts
-        await client.registerNotificationHandler(listener: Incoming(user: try client.userId(), sink: sender))
+        await client.registerNotificationHandler(listener: Incoming(user: try client.userId(), sink: sender,
+                                                                    includePreviews: includePreviews))
         await service.start()
     }
 
@@ -333,7 +340,9 @@ package final class DirectorySync: Sendable {
 }
 
 package extension Account {
-    func sync() async throws -> DirectorySync { try await DirectorySync(client) }
+    func sync(includePreviews: @escaping @Sendable () -> Bool = { false }) async throws -> DirectorySync {
+        try await DirectorySync(client, includePreviews: includePreviews)
+    }
     func open(_ id: String, threadRoot: String? = nil) async throws -> Conversation {
         guard let room = try client.getRoom(roomId: id) else { throw Problem.noRoom }
         return try await Conversation(room, user: credentials.user, threadRoot: threadRoot)

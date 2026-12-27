@@ -20,6 +20,15 @@ enum Theme: String, CaseIterable {
     var alerts: AlertMode {
         didSet { defaults?.set(alerts.rawValue, forKey: "alerts") }
     }
+    nonisolated private static let previewKey = "showNotificationPreviews"
+    var showNotificationPreviews: Bool {
+        didSet { defaults?.set(showNotificationPreviews, forKey: Self.previewKey) }
+    }
+
+    // The Matrix callback runs off the main actor and can outlive the window.
+    nonisolated static func notificationPreviewsEnabled() -> Bool {
+        UserDefaults.standard.bool(forKey: previewKey)
+    }
     var publicReceipts: Bool {
         didSet { defaults?.set(publicReceipts, forKey: "publicReceipts") }
     }
@@ -38,6 +47,7 @@ enum Theme: String, CaseIterable {
 
     init(store: UserDefaults? = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil ? .standard : nil) {
         alerts = AlertMode(rawValue: store?.string(forKey: "alerts") ?? "") ?? .off
+        showNotificationPreviews = store?.bool(forKey: Self.previewKey) ?? false
         publicReceipts = store?.bool(forKey: "publicReceipts") ?? false
         shareTyping = store?.bool(forKey: "shareTyping") ?? false
         showRoomAvatars = store?.object(forKey: "showRoomAvatars") as? Bool ?? true

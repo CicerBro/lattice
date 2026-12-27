@@ -90,8 +90,8 @@ func verify() async throws {
     let b = try await Account.login(server, username: "ben", password: password, root: root)
     guard let url = await a.avatarURL(), let thumbnail = try await a.avatar(url) else { throw Problem.noSecrets }
     require(thumbnail.width <= 96 && thumbnail.height <= 96, "authenticated avatar thumbnail")
-    let first = try await a.sync()
-    let second = try await b.sync()
+    let first = try await a.sync(includePreviews: { true })
+    let second = try await b.sync(includePreviews: { true })
     var directory = await waitForRoom(first, id: history)
     var inbox = await waitForRoom(second, id: room)
     print("PASS Keychain session restore and room sync")
@@ -138,7 +138,10 @@ func verify() async throws {
         }
     }
     require(inbox.contains { $0.id == room && $0.unread > 0 && $0.mentions > 0 }, "encrypted unread and mention counts")
-    let notified = await waitForAlert(second) { $0.event == target && $0.room == room && $0.mention }
+    let notified = await waitForAlert(second) {
+        $0.event == target && $0.room == room && $0.mention &&
+        $0.body(showPreview: true) == text && $0.body(showPreview: false) == "You were mentioned"
+    }
     require(notified, "Matrix notification for encrypted mention")
     try await checkMembers(a, b, room: room)
     try await draftChecks(a, room: room, target: target)
@@ -218,9 +221,10 @@ func verify() async throws {
     try await reader.read(through: last, share: true)
     for await edits in writer.updates {
         echoed.apply(edits)
-        if echoed.contains(where: { $0?.receiptID == last && $0?.readers == 1 }) { break }
+        if echoed.contains(where: { $0?.receiptID == last && $0?.readers.first?.id == b.credentials.user }) { break }
     }
-    require(echoed.contains { $0?.receiptID == last && $0?.readers == 1 }, "remote public read receipt")
+    let readers = echoed.compactMap { $0 }.first { $0.receiptID == last }?.readers ?? []
+    require(readers.map(\.id) == [b.credentials.user] && readers.first?.date != nil, "remote reader and receipt time")
     try await checkThreads(a, b, room: room, rootID: target)
     let security = await b.security()
     require(security.canSetUp, "new account can set up recovery")

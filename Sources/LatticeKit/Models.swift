@@ -48,6 +48,16 @@ package struct EmojiCount: Equatable, Sendable {
     }
 }
 
+package struct MessageReader: Identifiable, Equatable, Sendable {
+    package let id: String
+    package let date: Date?
+
+    package init(_ id: String, date: Date?) {
+        self.id = id
+        self.date = date
+    }
+}
+
 package struct Post: Identifiable, Equatable, Sendable {
     package let id, sender, name: String
     // Keep the source for edits. Only the local preview edits posts in place.
@@ -70,7 +80,7 @@ package struct Post: Identifiable, Equatable, Sendable {
     package var edited = false
     package var readMarker = false
     package var receiptID: String?
-    package var readers = 0
+    package var readers = [MessageReader]()
     package var missingSession: String?
     package var needsKeys: Bool { missingSession != nil }
     package var reference: Quote? { eventID.map { Quote($0, sender, name, formatting?.string ?? text, avatar: avatar) } }

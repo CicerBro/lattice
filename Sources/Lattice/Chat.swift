@@ -189,7 +189,7 @@ import LatticeKit
         syncing?.cancel()
         syncing = Task {
             do {
-                let service = try await client.sync()
+                let service = try await client.sync(includePreviews: Preferences.notificationPreviewsEnabled)
                 guard !Task.isCancelled else { await service.stop(); return }
                 var entries = [Channel]()
                 directory = service

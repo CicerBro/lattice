@@ -9,6 +9,49 @@ package struct RoomAlert: Sendable {
     package let isDirect: Bool
     package let mention: Bool
     package let noisy: Bool
+    private let preview: String?
+
+    fileprivate init(_ event: TimelineEvent, room: String, notification: NotificationItem, includePreview: Bool) {
+        let info = notification.roomInfo
+        self.room = room
+        self.event = event.eventId()
+        thread = event.threadRootEventId()
+        title = info.displayName
+        isDirect = info.isDirect || info.isDm
+        mention = notification.hasMention == true
+        noisy = notification.isNoisy == true
+        preview = includePreview ? Self.previewText(event) : nil
+    }
+
+    package func body(showPreview: Bool) -> String {
+        if showPreview, let preview { return preview }
+        return mention ? "You were mentioned" : "New message"
+    }
+
+    private static func previewText(_ event: TimelineEvent) -> String? {
+        guard case let .messageLike(.roomMessage(message, reply)) = try? event.content() else { return nil }
+        let body: String?
+        switch message {
+        case .text(let value): body = value.body
+        case .notice(let value): body = value.body
+        case .emote(let value): body = value.body
+        case .image(let value): body = value.caption
+        case .video(let value): body = value.caption
+        case .audio(let value): body = value.caption
+        case .file(let value): body = value.caption
+        case .gallery(let value): body = value.body
+        default: return nil
+        }
+        guard let body else { return nil }
+        var text = body[...]
+        // Older Matrix clients prepend the quoted message to the plain-text reply.
+        if reply != nil, text.hasPrefix("> "), let end = text.range(of: "\n\n") {
+            text = text[end.upperBound...]
+        }
+        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !line.isEmpty else { return nil }
+        return line.count > 240 ? String(line.prefix(239)) + "…" : line
+    }
 }
 
 // Only forward fresh events selected by the user's Matrix push rules.
@@ -16,19 +59,18 @@ final class Incoming: SyncNotificationListener {
     private let user: String
     private let since = UInt64(Date().timeIntervalSince1970 * 1000)
     private let sink: AsyncStream<RoomAlert>.Continuation
+    private let includePreviews: @Sendable () -> Bool
 
-    init(user: String, sink: AsyncStream<RoomAlert>.Continuation) {
+    init(user: String, sink: AsyncStream<RoomAlert>.Continuation, includePreviews: @escaping @Sendable () -> Bool) {
         self.user = user
         self.sink = sink
+        self.includePreviews = includePreviews
     }
 
     func onNotification(notification: NotificationItem, roomId: String) {
         guard case let .timeline(event) = notification.event,
               event.senderId() != user, event.timestamp() >= since else { return }
-        let room = notification.roomInfo
-        sink.yield(RoomAlert(room: roomId, event: event.eventId(), thread: event.threadRootEventId(),
-                             title: room.displayName, isDirect: room.isDirect || room.isDm,
-                             mention: notification.hasMention == true, noisy: notification.isNoisy == true))
+        sink.yield(RoomAlert(event, room: roomId, notification: notification, includePreview: includePreviews()))
     }
 
     deinit { sink.finish() }

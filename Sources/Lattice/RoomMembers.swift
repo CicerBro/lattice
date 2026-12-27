@@ -1,9 +1,10 @@
 import SwiftUI
 import LatticeKit
 
-/// One room owns both typing events and the on-demand roster for mentions and the sidebar.
+/// One room owns typing events and the roster shared by mentions, read receipts and the sidebar.
 @Observable final class RoomMembers {
     private(set) var people = [Person]()
+    private var byID = [String: Person]()
     private(set) var revision = 0
     private(set) var loading = false
     private(set) var failed = false
@@ -22,16 +23,17 @@ import LatticeKit
         self.room = room
         guard let room else { return }
         if preview {
-            people = [
+            var sample = [
                 Person("@mira:studio.local", "Mira", avatar: "mira"),
                 Person("@robin:studio.local", "Robin", avatar: "@robin:studio.local")
             ]
             if room != "mira-direct" {
-                people += [
+                sample += [
                     Person("@jules:studio.local", "Jules", avatar: "jules"),
                     Person("@theo:studio.local", "Theo", avatar: "theo")
                 ]
             }
+            setPeople(sample)
             if room == "design" { typists = ["@jules:studio.local"] }
         } else if let account {
             incoming = Task { [weak self] in
@@ -42,6 +44,15 @@ import LatticeKit
                 }
             }
         }
+    }
+
+    private func setPeople(_ roster: [Person]) {
+        people = roster
+        byID = Dictionary(roster.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+    }
+
+    func person(_ id: String) -> Person {
+        byID[id] ?? Person(id, nil, avatar: nil)
     }
 
     func stop() {
@@ -65,7 +76,7 @@ import LatticeKit
                     initial = false
                     self?.loading = false
                     if self?.people != people {
-                        self?.people = people
+                        self?.setPeople(people)
                         self?.revision += 1
                     }
                 }

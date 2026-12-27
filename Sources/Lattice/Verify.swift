@@ -69,7 +69,8 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     guard let store = UserDefaults(suiteName: suite) else { exit(36) }
     let test = Preferences(store: store)
     guard test.theme == .dark, test.alerts == .off, !test.publicReceipts, !test.shareTyping,
-          test.showRoomAvatars, test.showTopics else { exit(21) }
+          test.showRoomAvatars, test.showTopics, !test.showNotificationPreviews else { exit(21) }
+    test.showNotificationPreviews = true
     test.alerts = .mentions
     test.publicReceipts = true
     test.shareTyping = true
@@ -79,7 +80,7 @@ func verify(_ chat: Chat, _ preferences: Preferences) async {
     let restored = Preferences(store: store)
     store.removePersistentDomain(forName: suite)
     guard restored.theme == .light, restored.alerts == .mentions, restored.publicReceipts, restored.shareTyping,
-          !restored.showRoomAvatars, !restored.showTopics else { exit(37) }
+          !restored.showRoomAvatars, !restored.showTopics, restored.showNotificationPreviews else { exit(37) }
     print("PASS dark default and saved appearance preferences")
     await checkRoomSearch()
     await snapshotPages(chat, preferences, dir: dir, window: window, content: content)

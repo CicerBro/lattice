@@ -78,7 +78,7 @@ struct MessageList: NSViewRepresentable {
         var change: ((MessageChange) -> Void)?
         var match: String?
         var jump = -1
-        private var textHeights = [String: (body: String, formatting: MessageFormatting?, height: CGFloat)]()
+        private var textHeights = [String: (body: String, formatting: MessageFormatting?, width: CGFloat, height: CGFloat)]()
         private var measuredWidth: CGFloat = 0
         let button = NSButton(title: "Load older messages", target: nil, action: nil)
         private lazy var historyHeader: NSView = {
@@ -170,7 +170,7 @@ struct MessageList: NSViewRepresentable {
         func numberOfRows(in tableView: NSTableView) -> Int { posts.count + 1 }
 
         func grouped(_ i: Int) -> Bool {
-            guard i > 0, !posts[i].edited, posts[i].readers == 0, posts[i].quote == nil, !posts[i].readMarker, posts[i].sender == posts[i-1].sender,
+            guard i > 0, !posts[i].edited, posts[i].readers.isEmpty, posts[i].quote == nil, !posts[i].readMarker, posts[i].sender == posts[i-1].sender,
                   posts[i].status == nil, posts[i-1].status == nil else { return false }
             return abs(posts[i].date.timeIntervalSince(posts[i-1].date)) < 300
         }
@@ -183,20 +183,21 @@ struct MessageList: NSViewRepresentable {
         func tableView(_ table: NSTableView, heightOfRow row: Int) -> CGFloat {
             guard row > 0, row <= posts.count else { return 48 }
             if posts[row-1].readMarker { return 20 }
-            let width = max(80, table.tableColumns[0].width - 100)
+            let columnWidth = table.tableColumns[0].width
             let post = posts[row-1]
-            if measuredWidth != width {
+            let width = max(80, columnWidth - 100 - ReadReceipts.width(for: post.readers.count))
+            if measuredWidth != columnWidth {
                 textHeights.removeAll(keepingCapacity: true)
-                measuredWidth = width
+                measuredWidth = columnWidth
             }
             // Prepending history changes row numbers. Only cache the text measurement.
             let height: CGFloat
-            if let cached = textHeights[post.id], cached.body == post.text, cached.formatting == post.formatting {
+            if let cached = textHeights[post.id], cached.width == width, cached.body == post.text, cached.formatting == post.formatting {
                 height = cached.height
             } else {
                 height = MessageText.height(of: post, width: width)
                 if textHeights.count < 4096 || textHeights[post.id] != nil {
-                    textHeights[post.id] = (post.text, post.formatting, height)
+                    textHeights[post.id] = (post.text, post.formatting, width, height)
                 }
             }
             return height + (grouped(row-1) ? 5 : posts[row-1].quote == nil ? 50 : 74)
@@ -213,7 +214,8 @@ struct MessageList: NSViewRepresentable {
             cell.identifier = identifier
             let post = posts[row-1]
             cell.searchHit = post.id == match
-            cell.configure(post, grouped(row-1), user, pictures: pictures, insideThread: navigation.insideThread)
+            cell.configure(post, grouped(row-1), user, pictures: pictures, insideThread: navigation.insideThread,
+                           members: chat?.members)
             cell.portrait.load(cell.avatar.isHidden ? nil : post.avatar, from: pictures, radius: 20)
             cell.quotedPortrait.load(post.quote?.avatar, from: pictures, radius: 8)
             cell.media.download = download

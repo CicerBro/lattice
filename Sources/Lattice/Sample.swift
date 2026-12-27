@@ -58,7 +58,10 @@ enum Sample {
             }
             post.editable = pair.0 == "Robin"
             post.receiptID = id
-            if room.id == "general" && index == 10 { post.readers = 2 }
+            if room.id == "general" && index == 10 {
+                post.readers = [MessageReader("@mira:studio.local", date: post.date.addingTimeInterval(84)),
+                                MessageReader("@theo:studio.local", date: post.date.addingTimeInterval(12))]
+            }
             post.avatar = post.sender
             post.quote?.avatar = quote?.sender
             return post

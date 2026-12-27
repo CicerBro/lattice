@@ -16,6 +16,7 @@ final class MessageCell: NSView {
     private(set) var playback: InlinePlayback?
     var mediaHeight: CGFloat = 0
     let reactions = Reactions()
+    private(set) var receipts: ReadReceipts?
     let reactButton = NSButton(image: NSImage(systemSymbolName: "face.smiling",
                                               accessibilityDescription: "React")!, target: nil, action: nil)
     let replyButton = NSButton(image: NSImage(systemSymbolName: "arrowshape.turn.up.left.fill",
@@ -146,7 +147,8 @@ final class MessageCell: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func configure(_ message: Post, _ grouped: Bool, _ user: String, pictures: Pictures, insideThread: Bool) {
+    func configure(_ message: Post, _ grouped: Bool, _ user: String, pictures: Pictures, insideThread: Bool,
+                   members: RoomMembers? = nil) {
         self.insideThread = insideThread
         if post?.id != message.id { flashID = nil }
         post = message
@@ -156,6 +158,13 @@ final class MessageCell: NSView {
         canReply = message.eventID != nil
         canChange = canReply && message.sender == user
         configureFooter(message)
+        receipts?.removeFromSuperview()
+        receipts = nil
+        if !message.readers.isEmpty, let members {
+            let button = ReadReceipts(readers: message.readers, members: members, pictures: pictures)
+            addSubview(button)
+            receipts = button
+        }
         reactions.eventID = message.eventID
         more.isHidden = marker || !hovering
         mediaHeight = message.attachment?.rowHeight ?? 0
@@ -202,7 +211,6 @@ final class MessageCell: NSView {
             time.stringValue = message.date.formatted(date: Calendar.current.isDateInToday(message.date) ? .omitted : .abbreviated,
                                                        time: .shortened) + (message.status.map { "  ·  " + $0 } ?? "")
             if message.edited { time.stringValue += "  ·  Edited" }
-            if message.readers > 0 { time.stringValue += "  ·  Read by \(message.readers)" }
         }
         needsLayout = true
     }
@@ -276,6 +284,10 @@ final class MessageCell: NSView {
         author.frame = NSRect(x: x + 2, y: 15 + offset, width: width, height: 24)
         time.frame = NSRect(x: x + width + 8, y: 20 + offset, width: max(0, bounds.width - x - width - 18), height: 20)
         let top: CGFloat = compact ? 0 : 39 + offset
-        body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92), height: max(20, bottom - top - mediaHeight - (reactions.isHidden ? 0 : 32)))
+        let receiptWidth = ReadReceipts.width(for: post?.readers.count ?? 0)
+        body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92 - receiptWidth),
+                            height: max(20, bottom - top - mediaHeight - (reactions.isHidden ? 0 : 32)))
+        receipts?.frame = NSRect(x: bounds.width - 16 - receiptWidth, y: max(top, body.frame.maxY - 32),
+                                 width: receiptWidth, height: 24)
     }
 }

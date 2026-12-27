@@ -42,7 +42,7 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
                                  visible: visible, muted: chat.mutes.contains(alert.room)) else { continue }
             let content = UNMutableNotificationContent()
             content.title = alert.title
-            content.body = alert.mention ? "You were mentioned" : "New message"
+            content.body = alert.body(showPreview: preferences?.showNotificationPreviews == true)
             if alert.noisy { content.sound = .default }
             content.threadIdentifier = alert.thread ?? alert.room
             content.userInfo = ["room": alert.room, "device": device]
@@ -106,7 +106,9 @@ struct AlertSettings: View {
             Picker("Notify me", selection: Binding(get: { preferences.alerts }, set: choose)) {
                 ForEach(AlertMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.disabled(requesting)
-            Text("Alerts continue when you close the window. Quit Lattice to stop them. Only room names appear in alerts.")
+            Toggle("Show message previews", isOn: $preferences.showNotificationPreviews)
+                .toggleStyle(.switch)
+            Text("Previews can show message text on the Lock Screen. Alerts continue until you quit Lattice.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if denied {
                 Text("Allow notifications for Lattice in System Settings → Notifications.")

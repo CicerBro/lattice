@@ -6,7 +6,7 @@ Swift Package Manager builds two executables. Both depend on LatticeKit, which a
 
 Account manages login, restoration and the Matrix client. Vault stores session credentials and the database passphrase in Keychain. DirectorySync owns the room and Space subscriptions. Conversation opens an SDK timeline, sends messages and toggles reactions. SDK listener callbacks project events into Sendable values before yielding them to AsyncStream. The ordered edit arrays preserve SDK offsets, including hidden events.
 
-DirectorySync projects room summaries in order so async unread counts stay aligned with indexed room edits. A separate bounded stream holds up to 64 Matrix notification events with room metadata and flags. No message text or raw events cross that stream. Conversation retries only the missing sessions in the loaded timeline after recovery.
+DirectorySync projects room summaries in order so async unread counts stay aligned with indexed room edits. A separate bounded stream holds up to 64 Matrix notifications with room metadata and flags. When previews are enabled, Incoming includes up to 240 characters of plain text or a media caption. LocalAlerts rechecks the preference before delivery. Raw events and media sources stay out of the stream. Conversation retries only the missing sessions in the loaded timeline after recovery.
 
 Attachment retains a local file URL or the SDK media source description. Encrypted media descriptions can contain decryption keys. Keep them out of logs. The SDK handles encrypted transfers. ImageIO reads image dimensions and downsamples thumbnails outside the UI target.
 
@@ -19,6 +19,8 @@ SwiftUI owns navigation, Settings and the composer controls. Chat applies direct
 ReadingPosition checks window focus, visibility, the bottom row and a 650 ms dwell before asking Chat to acknowledge the latest visible message. LocalAlerts consumes the notification stream for the active sync, remembers the last 128 event IDs and checks the receiving device before routing clicks. UserNotifications permission is requested in response to a setting change.
 
 Explicit sidebar read actions use Matrix room receipts and clear manual unread flags without switching timelines. NotificationMutes stores deadlines in the account directory and recomputes affected rooms when Space membership changes. LocalAlerts waits for the first Space snapshot before filtering incoming alerts. These local mutes leave account-wide Matrix push rules unchanged.
+
+Each message carries the other readers’ Matrix IDs and optional receipt timestamps, excluding the sender and the current user. Visible receipts share the room roster and avatar cache. The popover lists the readers for that event, newest receipt first.
 
 AppKit reuses the table, message cells and text editor. Pictures coalesces requests by source and uses NSCache with a 32 MiB cost target and 512 entries per session. Views keep their displayed images. These limits exclude in-flight transfers and SDK storage.
 
