@@ -12,6 +12,7 @@ enum MessageText {
             field.font = ChatType.body
             field.textColor = .labelColor
         }
+        field.window?.invalidateCursorRects(for: field)
     }
 
     static func height(of post: Post, width: CGFloat) -> CGFloat {
@@ -38,6 +39,7 @@ enum MessageText {
             if run.style.contains(.code) { attributes[.backgroundColor] = NSColor.quaternaryLabelColor }
             if let link = run.link {
                 attributes[.link] = link
+                attributes[.cursor] = NSCursor.pointingHand // The field editor takes over during selection.
                 attributes[.toolTip] = link.absoluteString
                 attributes[.foregroundColor] = NSColor.linkColor
                 attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue

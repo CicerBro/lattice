@@ -93,6 +93,38 @@ final class MessageLink: NSButton {
 
 /// Keep native text selection and links while exposing row actions over the message body.
 final class MessageLabel: NSTextField {
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        guard allowsEditingTextAttributes, !visibleRect.isEmpty else { return }
+
+        // Match the wrapping label's inset and rounded line height.
+        let text = NSTextStorage(attributedString: attributedStringValue)
+        let fullRange = NSRange(location: 0, length: text.length)
+        let style = NSMutableParagraphStyle()
+        style.minimumLineHeight = ceil(ChatType.body.ascender - ChatType.body.descender)
+        text.addAttribute(.paragraphStyle, value: style, range: fullRange)
+        let storage = NSTextContentStorage()
+        storage.textStorage = text
+        let layout = NSTextLayoutManager()
+        storage.addTextLayoutManager(layout)
+        let container = NSTextContainer(size: bounds.size)
+        container.lineFragmentPadding = 1
+        layout.textContainer = container
+
+        // Each segment covers only the linked text on one line, even when a URL wraps.
+        text.enumerateAttribute(.link, in: fullRange) { link, range, _ in
+            guard link != nil,
+                  let start = storage.location(storage.documentRange.location, offsetBy: range.location),
+                  let end = storage.location(start, offsetBy: range.length),
+                  let linkRange = NSTextRange(location: start, end: end) else { return }
+            layout.enumerateTextSegments(in: linkRange, type: .standard, options: .rangeNotRequired) { _, rect, _, _ in
+                let visible = rect.intersection(self.visibleRect)
+                if !visible.isEmpty { self.addCursorRect(visible, cursor: .pointingHand) }
+                return true
+            }
+        }
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         if let editor = currentEditor(), editor.selectedRange.length > 0 { return super.menu(for: event) }
         return (superview as? MessageCell)?.actionMenu() ?? super.menu(for: event)
