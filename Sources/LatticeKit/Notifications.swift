@@ -41,6 +41,8 @@ package enum RoomAlerts: String, CaseIterable, Sendable {
 }
 
 package extension Account {
+    var mutesFile: URL { path.appending(path: "notification-mutes.json") }
+
     func roomAlerts(_ room: String) async throws -> RoomAlerts {
         let settings = await client.getNotificationSettings()
         return switch try await settings.getUserDefinedRoomNotificationMode(roomId: room) {

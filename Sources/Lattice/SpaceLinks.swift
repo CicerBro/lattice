@@ -21,12 +21,16 @@ struct SpaceLinks: View {
                     .foregroundStyle(Ink.secondary).frame(width: 20)
                 Text(space.title).lineLimit(1)
                 Spacer()
+                if chat.mutes.deadline(.space(space.id)) != nil {
+                    Image(systemName: "bell.slash.fill").font(.caption).accessibilityLabel("Muted")
+                }
                 if !up { Image(systemName: "chevron.right").font(.caption).foregroundStyle(Ink.secondary) }
             }
             .font(.system(size: 14, weight: .medium, design: .rounded))
             .padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
         }
         .pointerStyle(.link)
+        .contextMenu { SidebarMenu(chat: chat, target: .space(space.id)) }
         .help(up ? "Back to \(space.title)" : "Open \(space.title)")
     }
 }

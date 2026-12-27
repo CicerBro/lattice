@@ -15,7 +15,11 @@ try checkMentions()
 checkFormatting()
 
 let cycle = SpaceGraph([Community("a", "One", ["b"]), Community("b", "Two", ["a", "r"])])
-require(cycle.roots.count == 1 && cycle.rooms(in: "a") == ["r"], "Space cycles terminate")
+require(cycle.roots.count == 1 && cycle.rooms(in: "a") == ["r"] && cycle.rooms(in: "b") == ["r"], "Space cycles terminate")
+let nested = SpaceGraph([Community("root", "Top", ["a", "shared", "outside"]),
+                         Community("a", "Middle", ["b", "shared"]), Community("b", "Bottom", ["shared", "deep"])])
+require(nested.rooms(in: "a") == ["shared", "deep"] && nested.rooms(in: "root") == ["shared", "deep", "outside"],
+        "nested Space actions include each descendant once and exclude siblings")
 
 var list: [Int?] = []
 list.apply([.replace([2, nil, 4]), .insert(0, 1), .set(2, 3), .append([5]), .remove(0), .pop])
@@ -151,7 +155,7 @@ func verify() async throws {
     require(notified, "Matrix notification for encrypted mention")
     try await checkMembers(a, b, room: room)
     try await draftChecks(a, room: room, target: target)
-    try await reader.read(through: target, share: false)
+    require(await b.markAsRead([room], share: false) == 0, "mark room read with a private receipt")
     for await change in second.updates {
         guard case let .list(diff) = change else { continue }
         inbox.apply(diff)

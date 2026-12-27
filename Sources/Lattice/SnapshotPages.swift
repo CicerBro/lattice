@@ -30,6 +30,8 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 content.addSubview(surface)
             }
             if page == "folders" {
+                chat.mute(.space("music"), until: .distantFuture)
+                chat.mute(.room("development"), until: .now.addingTimeInterval(900))
                 chat.folders.drop("photo", .onto, "music", in: "spaces", visible: chat.graph.roots.map(\.id))
                 let ids = chat.filtered.filter { !$0.isDirect && !$0.isVoice }.map(\.id)
                 chat.folders.drop("development", .onto, "design", in: "channels/studio", visible: ids)
@@ -46,6 +48,8 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 for folder in chat.folders.folders { chat.folders.toggle(folder.id) }
             }
             if page == "switcher" {
+                chat.mute(.space("music"), until: nil)
+                chat.mute(.room("development"), until: nil)
                 chat.folders = SidebarFolders()
                 surface = snapshotHost(rootView: RoomSwitcher(chat: chat))
                 surface.frame.size = surface.fittingSize

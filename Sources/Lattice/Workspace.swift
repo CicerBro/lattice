@@ -89,6 +89,7 @@ struct Workspace: View {
                                     in: RoundedRectangle(cornerRadius: 8))
                         .contentShape(Rectangle())
                     }.pointerStyle(.link)
+                        .contextMenu { SidebarMenu(chat: chat, target: .room(id)) }
                 }
             }
             Spacer(minLength: 4)
@@ -115,6 +116,10 @@ struct Workspace: View {
                         Spacer()
                         Text("\(chat.filtered.count)").foregroundStyle(Ink.secondary).monospacedDigit()
                     }.padding(.horizontal, 16).frame(height: 49) // grid: ok measured Discord geometry
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        if let space = chat.space { SidebarMenu(chat: chat, target: .space(space.id)) }
+                    }
                     Divider()
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")

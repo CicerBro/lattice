@@ -37,18 +37,9 @@ package struct SpaceGraph: Sendable {
             if !isRoot && reached.contains(space.id) { continue }
             if descendants[space.id] != nil { continue }
             if !isRoot { roots.append(space) }
-            var pending = [space.id]
-            var seen = Set<String>()
-            var rooms = Set<String>()
-            while let next = pending.popLast() {
-                guard seen.insert(next).inserted, let node = nodes[next] else { continue }
-                for id in node.members {
-                    if nodes[id] == nil { rooms.insert(id) }
-                    else { pending.append(id) }
-                }
-            }
-            reached.formUnion(seen)
-            descendants[space.id] = rooms
+            let subtree = walk(space.id)
+            reached.formUnion(subtree.spaces)
+            descendants[space.id] = subtree.rooms
         }
         self.roots = roots
     }
@@ -60,7 +51,22 @@ package struct SpaceGraph: Sendable {
     }
 
     package func parents(of id: String) -> [Community] { (parents[id] ?? []).compactMap { nodes[$0] } }
-    package func rooms(in id: String) -> Set<String> { descendants[id] ?? [] }
+    // Root badges use the cache. Traverse nested Spaces only when requested.
+    package func rooms(in id: String) -> Set<String> { descendants[id] ?? walk(id).rooms }
+
+    private func walk(_ id: String) -> (spaces: Set<String>, rooms: Set<String>) {
+        var pending = [id]
+        var seen = Set<String>()
+        var rooms = Set<String>()
+        while let next = pending.popLast() {
+            guard seen.insert(next).inserted, let node = nodes[next] else { continue }
+            for child in node.members {
+                if nodes[child] == nil { rooms.insert(child) }
+                else { pending.append(child) }
+            }
+        }
+        return (seen, rooms)
+    }
 }
 
 extension Room {

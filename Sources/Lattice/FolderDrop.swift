@@ -99,14 +99,14 @@ extension View {
             .modifier(FolderMenu(chat: chat, folder: folder))
     }
 
-    @ViewBuilder func folderItem(_ chat: Chat, scope: String, item: String, grouped: Bool) -> some View {
-        let draggable = modifier(FolderTarget(chat: chat, scope: scope, target: item))
-        if grouped {
-            draggable.contextMenu {
-                Button("Remove from Folder") { chat.folders.remove(item, in: scope) }
+    func folderItem(_ chat: Chat, scope: String, item: String, grouped: Bool) -> some View {
+        modifier(FolderTarget(chat: chat, scope: scope, target: item))
+            .contextMenu {
+                SidebarMenu(chat: chat, target: scope == "spaces" ? .space(item) : .room(item))
+                if grouped {
+                    Divider()
+                    Button("Remove from Folder") { chat.folders.remove(item, in: scope) }
+                }
             }
-        } else {
-            draggable
-        }
     }
 }

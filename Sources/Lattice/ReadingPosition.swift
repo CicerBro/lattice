@@ -56,9 +56,7 @@ extension Chat {
         guard selected == room, let index = rooms.firstIndex(where: { $0.id == room }),
               rooms[index].hasUnread, posts.last(where: { !$0.readMarker })?.receiptID == event else { return }
         if preview {
-            rooms[index].unread = 0
-            rooms[index].mentions = 0
-            rooms[index].markedUnread = false
+            rooms[index].clearUnread()
         } else if let active, lastReceipt[room] != event {
             lastReceipt[room] = event
             Task {

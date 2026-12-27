@@ -1,8 +1,56 @@
 import AppKit
+import LatticeKit
+
+private func checkSidebarActions() async throws {
+    let chat = Chat()
+    chat.preview = true
+    chat.rooms = ["one", "two", "other"].map { id in
+        var channel = Channel(id, id)
+        channel.unread = 4
+        channel.mentions = 1
+        channel.markedUnread = true
+        return channel
+    }
+    chat.spaces = [Community("top", "Top", ["one", "sub"]), Community("sub", "Sub", ["two"])]
+    chat.select("other")
+    chat.filter = "other"
+    chat.markAsRead(.room("one"), share: false)
+    guard chat.rooms.filter(\.hasUnread).map(\.id) == ["two", "other"] else { exit(112) }
+    chat.markAsRead(.space("top"), share: false)
+    guard chat.rooms.filter(\.hasUnread).map(\.id) == ["other"], chat.selected == "other",
+          chat.filter == "other" else { exit(113) }
+    print("PASS channel and nested Space mark as read preserve selection and filters")
+
+    let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    try chat.mutes.load(from: file)
+    try chat.mutes.set(.room("one"), until: .distantFuture)
+    try chat.mutes.set(.space("top"), until: .now.addingTimeInterval(900))
+    let restored = NotificationMutes()
+    try restored.load(from: file)
+    restored.graph = chat.graph
+    guard restored.contains("one"), restored.contains("two"), !restored.contains("other"),
+          restored.deadline(.room("one")) == .distantFuture else { exit(114) }
+    try restored.set(.space("sub"), until: .distantFuture)
+    try restored.set(.space("top"), until: nil)
+    guard restored.contains("one"), restored.mutingSpace(for: "two") == "sub" else { exit(115) }
+    restored.graph = SpaceGraph([Community("sub", "Sub", ["new"])])
+    guard !restored.contains("two"), restored.contains("new") else { exit(116) }
+    try restored.set(.room("one"), until: .now.addingTimeInterval(0.05))
+    try await Task.sleep(for: .milliseconds(100))
+    let relaunched = NotificationMutes()
+    try relaunched.load(from: file)
+    guard !restored.contains("one"), !relaunched.contains("one") else { exit(117) }
+    print("PASS persistent, overlapping and expired mutes follow Space membership")
+}
 
 func checkActivity(_ chat: Chat, table: NSTableView) async {
+    do { try await checkSidebarActions() }
+    catch { print("FAIL sidebar actions", error); exit(118) }
     var filter = AlertFilter()
     guard !filter.accepts("off", mention: true, mode: .off, visible: false),
+          !filter.accepts("muted", mention: true, mode: .all, visible: false, muted: true),
+          !filter.accepts("muted", mention: true, mode: .all, visible: false),
           !filter.accepts("quiet", mention: false, mode: .mentions, visible: false),
           !filter.accepts("focused", mention: true, mode: .all, visible: true),
           filter.accepts("mention", mention: true, mode: .mentions, visible: false),

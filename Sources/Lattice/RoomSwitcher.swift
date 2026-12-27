@@ -66,6 +66,7 @@ struct RoomSwitcher: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain).pointerStyle(.link)
+                                .contextMenu { SidebarMenu(chat: chat, target: .room(room.id)) }
                                 .accessibilityAddTraits(current?.id == room.id ? .isSelected : [])
                             }
                         }

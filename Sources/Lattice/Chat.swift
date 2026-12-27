@@ -22,7 +22,9 @@ import LatticeKit
             catch { notice = "Couldn't save sidebar folders." }
         }
     }
-    var graph = SpaceGraph([])
+    var mutes = NotificationMutes()
+    var readTasks = [SidebarTarget: Task<Void, Never>]()
+    var graph = SpaceGraph([]) { didSet { mutes.graph = graph } }
     var spaces = [Community]() { didSet { graph = SpaceGraph(spaces) } }
     var spaceID: String?
     var space: Community? { spaces.first { $0.id == spaceID } }
@@ -158,6 +160,8 @@ import LatticeKit
     func begin(_ client: Account) {
         do { folders = try SidebarFolders.load(from: client.sidebarFile) }
         catch { notice = "Couldn’t load sidebar folders." }
+        do { try mutes.load(from: client.mutesFile) }
+        catch { notice = "Couldn’t load muted notifications on this Mac." }
         account = client
         pictures = Pictures(client)
         Task {
@@ -179,8 +183,8 @@ import LatticeKit
                 guard !Task.isCancelled else { await service.stop(); return }
                 var entries = [Channel]()
                 directory = service
-                let alerts = Task { await LocalAlerts.shared.listen(service, device: client.credentials.device) }
-                defer { alerts.cancel() }
+                var alerts: Task<Void, Never>?
+                defer { alerts?.cancel() }
                 for await update in service.updates {
                     guard !Task.isCancelled else { break }
                     switch update {
@@ -189,6 +193,11 @@ import LatticeKit
                         connectivity.update(status)
                     case .spaces(let edits):
                         spaces.apply(edits)
+                        // Buffer incoming alerts until the first Space membership snapshot
+                        // has applied any saved mutes to their channels.
+                        if alerts == nil {
+                            alerts = Task { await LocalAlerts.shared.listen(service, device: client.credentials.device) }
+                        }
                         if space == nil { spaceID = nil }
                         ensureSelection()
                         if let pendingRoom { openWhenJoined(pendingRoom) }
@@ -215,6 +224,8 @@ import LatticeKit
     func end() async {
         busy = true
         defer { busy = false }
+        readTasks.values.forEach { $0.cancel() }
+        readTasks = [:]
         await voice.leave()
         if let account {
             await connectivity.cancel()
@@ -241,6 +252,7 @@ import LatticeKit
         account = nil
         sidebarSession = UUID()
         folders = SidebarFolders()
+        mutes = NotificationMutes()
         draftStorage = DraftStorage()
         pendingSendActions.removeAll()
         verification = Verification()

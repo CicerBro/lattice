@@ -10,6 +10,24 @@ package extension Account {
         try await room(id).setIsFavourite(isFavourite: value, tagOrder: nil)
     }
 
+    // A Space may include unjoined rooms and rooms beyond the sidebar's loaded page.
+    // Use the SDK's latest event without opening or changing the active timeline.
+    func markAsRead(_ ids: Set<String>, share: Bool) async -> Int {
+        var failures = 0
+        for room in client.rooms() where ids.contains(room.id()) && room.membership() == .joined && !room.isSpace() {
+            if Task.isCancelled { break }
+            do {
+                let info = try await room.roomInfo()
+                if info.numUnreadMessages > 0 || info.numUnreadMentions > 0 {
+                    try await room.markAsRead(receiptType: share ? .read : .readPrivate)
+                    try await room.markAsRead(receiptType: .fullyRead)
+                }
+                if info.isMarkedUnread { try await room.setUnreadFlag(newValue: false) }
+            } catch { failures += 1 }
+        }
+        return failures
+    }
+
     func makeRoom(name: String, invite: String? = nil) async throws -> String {
         try await client.createRoom(request: CreateRoomParameters(name: name, isEncrypted: true,
             visibility: .private, preset: .privateChat, invite: invite.map { [$0] }))

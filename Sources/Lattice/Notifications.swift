@@ -9,11 +9,11 @@ enum AlertMode: String, CaseIterable {
 struct AlertFilter {
     private var recent = [String]()
 
-    mutating func accepts(_ event: String, mention: Bool, mode: AlertMode, visible: Bool) -> Bool {
+    mutating func accepts(_ event: String, mention: Bool, mode: AlertMode, visible: Bool, muted: Bool = false) -> Bool {
         guard !recent.contains(event) else { return false }
         if recent.count == 128 { recent.removeFirst() }
         recent.append(event)
-        return !visible && (mode == .all || (mode == .mentions && mention))
+        return !muted && !visible && (mode == .all || (mode == .mentions && mention))
     }
 }
 
@@ -32,7 +32,7 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
             let visible = viewingChat && NSApp.isActive && NSApp.keyWindow?.occlusionState.contains(.visible) == true
                 && chat.selected == alert.room && chat.threadRoot == alert.thread
             guard filter.accepts(alert.event, mention: alert.mention, mode: preferences?.alerts ?? .off,
-                                 visible: visible) else { continue }
+                                 visible: visible, muted: chat.mutes.contains(alert.room)) else { continue }
             let content = UNMutableNotificationContent()
             content.title = alert.title
             content.body = alert.mention ? "You were mentioned" : "New message"

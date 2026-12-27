@@ -58,6 +58,13 @@ struct SpaceRail: View {
     private func spaceButton(_ space: Community, grouped: Bool) -> some View {
         Button { chat.chooseSpace(space.id) } label: { avatar(space, size: 40) }
             .pointerStyle(.link)
+            .overlay(alignment: .topTrailing) {
+                if chat.mutes.deadline(.space(space.id)) != nil {
+                    Image(systemName: "bell.slash.fill").font(.caption2)
+                        .frame(width: 16, height: 16).background(Ink.rail, in: Circle())
+                        .accessibilityLabel("Muted").allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 SpaceActivity(members: chat.graph.rooms(in: space.id), rooms: chat.rooms).allowsHitTesting(false)
             }

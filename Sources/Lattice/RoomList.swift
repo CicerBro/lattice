@@ -98,13 +98,16 @@ struct RoomList: View {
                 }
             }.environment(\.sidebarOrder, groups.map(\.id))
         } else {
-            ForEach(rooms) { room in button(room).padding(.vertical, 1) }
+            ForEach(rooms) { room in
+                button(room).padding(.vertical, 1)
+                    .contextMenu { SidebarMenu(chat: chat, target: .room(room.id)) }
+            }
         }
     }
 
     private func button(_ room: Channel) -> some View {
         RoomButton(pictures: chat.pictures, room: room, selected: room.id == chat.selected,
-                   pinned: chat.pinned.contains(room.id)) { chat.select(room.id) }
+                   pinned: chat.pinned.contains(room.id), muted: chat.mutes.contains(room.id)) { chat.select(room.id) }
     }
 }
 
@@ -112,7 +115,7 @@ private struct RoomButton: View {
     @Environment(Preferences.self) private var preferences
     let pictures: Pictures
     let room: Channel
-    let selected, pinned: Bool
+    let selected, pinned, muted: Bool
     let action: () -> Void
     @ViewState private var hover = false
     var body: some View {
@@ -120,6 +123,14 @@ private struct RoomButton: View {
             HStack(spacing: 8) {
                 if preferences.showRoomAvatars, let url = room.avatar {
                     Avatar(pictures: pictures, url: url, title: room.title, size: 20)
+                        .overlay(alignment: .bottomTrailing) {
+                            if muted {
+                                Image(systemName: "bell.slash.fill").font(.caption2)
+                                    .background(Ink.canvas, in: Circle()).accessibilityLabel("Muted")
+                            }
+                        }
+                } else if muted {
+                    Image(systemName: "bell.slash.fill").font(.callout).accessibilityLabel("Muted")
                 } else { Image(systemName: room.channelSymbol) }
                 Text(room.title).lineLimit(1)
                 Spacer(minLength: 0)

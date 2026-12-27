@@ -18,6 +18,8 @@ SwiftUI owns navigation, Settings and the composer controls. Chat applies direct
 
 ReadingPosition checks window focus, visibility, the bottom row and a 650 ms dwell before asking Chat to acknowledge the latest visible message. LocalAlerts consumes the notification stream for the active sync, remembers the last 128 event IDs and checks the receiving device before routing clicks. UserNotifications permission is requested in response to a setting change.
 
+Explicit sidebar read actions use Matrix room receipts and clear manual unread flags without switching timelines. NotificationMutes stores deadlines in the account directory and recomputes affected rooms when Space membership changes. LocalAlerts waits for the first Space snapshot before filtering incoming alerts. These local mutes leave account-wide Matrix push rules unchanged.
+
 AppKit reuses the table, message cells and text editor. Pictures coalesces requests by source and uses NSCache with a 32 MiB cost target and 512 entries per session. Views keep their displayed images. These limits exclude in-flight transfers and SDK storage.
 
 ## Room and media lifecycle
