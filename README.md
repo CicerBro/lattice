@@ -10,7 +10,7 @@ A native Matrix client for Mac, built with SwiftUI, AppKit and the Matrix Rust S
 
 Download the **arm64 ZIP** from [GitHub Releases](https://github.com/CicerBro/lattice/releases/latest), unzip it and drag **Lattice** into Applications. The matching `.sha256` file contains the archive checksum.
 
-**Lattice v0.10.2 is ad hoc signed and has no Apple notarization.** macOS may block the first launch. Review [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445) or [build locally](DEVELOPMENT.md#build-and-launch).
+**Lattice v0.10.3 is ad hoc signed and has no Apple notarization.** macOS may block the first launch. Review [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445) or [build locally](DEVELOPMENT.md#build-and-launch).
 
 Choose **Explore local preview** to try Lattice without an account. To sign in, you need a Matrix homeserver that supports password login and Sliding Sync. Leaving preview resumes your saved session when available.
 
