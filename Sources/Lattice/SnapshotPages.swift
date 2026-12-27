@@ -12,7 +12,7 @@ private func snapshotHost<Content: View>(rootView: Content) -> NSHostingView<Con
 func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window: NSWindow, content: NSView) async {
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "tabs", "starred", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
+        for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "tabs", "starred", "nested", "details", "hub", "invites", "discover", "spaces", "no-spaces", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             if page == "activity" {
                 preferences.alerts = .directAndMentions
@@ -124,8 +124,16 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 surface.frame.size = surface.fittingSize
                 content.addSubview(surface)
             }
-            if ["hub", "invites", "discover"].contains(page) {
-                let form = RoomHub(chat: chat, initial: page == "hub" ? .direct : (page == "discover" ? .discover : .invites))
+            if ["hub", "invites", "discover", "spaces", "no-spaces"].contains(page) {
+                let sample = page == "no-spaces" ? Chat() : chat
+                if page == "no-spaces" { sample.preview = true }
+                let task: RoomTask = switch page {
+                case "hub": .direct
+                case "discover": .discover
+                case "invites": .invites
+                default: .spaces
+                }
+                let form = RoomHub(chat: sample, initial: task)
                 surface = snapshotHost(rootView: form.background(Color(nsColor: .windowBackgroundColor)))
                 surface.frame.size = surface.fittingSize
                 content.addSubview(surface)
@@ -218,7 +226,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 capture(view, at: "\(dir)/readers-\(dark ? "dark" : "light").png")
                 card.close()
             }
-            if ["devices", "edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover"].contains(page) { surface.removeFromSuperview() }
+            if ["devices", "edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover", "spaces", "no-spaces"].contains(page) { surface.removeFromSuperview() }
             if page == "tabs" {
                 chat.select("mira-direct")
                 for id in chat.tabIDs where !previousTabs.contains(id) { chat.closeTab(id) }

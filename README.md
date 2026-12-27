@@ -18,6 +18,7 @@ Choose **Lattice → Check for Updates** to check GitHub Releases. Automatic che
 
 ## Using Lattice
 
+- **Find your Spaces.** Click **Spaces** in the left sidebar to see the Spaces you’ve joined, including nested ones. A Space groups related rooms. You can join a room on its own or choose **Browse public Spaces** to find communities.
 - **Organize conversations.** Drag a room or Space onto another to create a folder. Drop at a row’s edge to reorder items or move a whole folder. Layouts are local to the session and cleared on sign-out.
 - **Move between rooms.** Press **⌘K** to jump across Spaces and DMs. Press **⌘F** to search decrypted messages and load older history in batches.
 - **Follow a discussion.** Reply in a thread, jump to the original message, mention members and react with emoji. Rooms and threads keep separate text drafts.
@@ -25,7 +26,7 @@ Choose **Lattice → Check for Updates** to check GitHub Releases. Automatic che
 - **Get DM alerts.** Notifications are off by default. In Settings → Activity, set **Notify me** to **DMs and mentions** and allow notifications when macOS asks. Lattice respects Matrix notification rules and skips alerts for the conversation you’re viewing.
 - **Choose what alerts reveal.** Turn on **Show message previews** in Settings → Activity to include message text or attachment captions. Previews may appear on the Lock Screen. Turn the switch off to keep future alerts generic.
 - **See who’s read a message.** Click the small avatars on the right of a message to see who read it and when. Matrix shows each reader’s latest shared position. You can choose whether to share yours in Settings → Activity.
-- **Manage interruptions.** Right-click a channel or Space to mark it as read or mute notifications on this Mac for 15, 30, or 60 minutes, one day, or forever. Right-click again to unmute. Space actions include channels in nested Spaces.
+- **Manage interruptions.** Right-click a room or Space to mark it as read or mute notifications on this Mac for 15, 30, or 60 minutes, one day, or forever. Right-click again to unmute. Space actions include rooms in nested Spaces.
 
 ## Devices and encrypted history
 
@@ -35,7 +36,7 @@ If older messages are unreadable, keep any device that can still read them signe
 
 ## Voice and video
 
-Join a persistent voice channel in a Space without ringing everyone. Opening a channel shows the lobby. LiveKit and WebRTC load only when you join. Choose audio only or turn on video. Lattice subscribes to visible video tiles.
+Join a persistent voice room in a Space without ringing everyone. Opening a voice room shows the lobby. LiveKit and WebRTC load only when you join. Choose audio only or turn on video. Lattice subscribes to visible video tiles.
 
 Calls require a compatible MatrixRTC and LiveKit deployment. Media is encrypted in transit, but the media server can access it. Lattice blocks calls in encrypted rooms until end-to-end media encryption is supported.
 

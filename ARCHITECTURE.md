@@ -26,7 +26,7 @@ AppKit reuses the table, message cells and text editor. Pictures coalesces reque
 
 ## Room and media lifecycle
 
-The list projection keeps invitation positions intact. Chat derives joined rooms and pending invitations separately. SpaceObserver coalesces changes and reads child events from the local SDK state. SpaceGraph follows each edge iteratively with cycle detection and tracks the parents of shared children.
+The list projection keeps invitation positions intact. Chat derives joined rooms and pending invitations separately. SpaceObserver coalesces membership and filter changes and reads child events from the local SDK state. SpaceGraph follows each edge iteratively with cycle detection and tracks the parents of shared children. Opening Spaces checks the homeserver’s joined room IDs against the SDK’s membership and room type data before reporting an empty list.
 
 RoomFind searches loaded messages on a concurrent executor. A selection change clears its results. The table caches text measurements by row identity, current width and text for up to 4,096 entries. Reused rows refresh the remaining geometry independently. Pictures bounds concurrent work at four loads per session and rechecks cancellation after waiting.
 

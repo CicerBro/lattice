@@ -82,12 +82,30 @@ extension Room {
     }
 }
 
-// The SDK's filter notifications cover two display levels. Rebuild direct edges
-// from local state when they change, coalescing bursts during initial sync.
-final class SpaceObserver: SpaceServiceSpaceFiltersListener {
+package extension Account {
+    // The homeserver lists IDs for every membership, including DMs and Spaces.
+    // Don't report zero Spaces until the SDK can classify all those rooms.
+    func joinedSpaceIDs() async throws -> Set<String>? {
+        struct Memberships: Decodable { let joined_rooms: [String] }
+        let response = try await matrixRequest(["joined_rooms"])
+        guard response.status == 200 else { throw URLError(.badServerResponse) }
+        let joined = try JSONDecoder().decode(Memberships.self, from: response.data).joined_rooms
+        var spaces = Set<String>()
+        for id in joined {
+            try Task.checkCancellation()
+            guard let room = try client.getRoom(roomId: id), room.membership() == .joined else { return nil }
+            if room.isSpace() { spaces.insert(id) }
+        }
+        return spaces
+    }
+}
+
+// Track membership separately from filter changes, including Spaces with no rooms.
+final class SpaceObserver: SpaceServiceSpaceFiltersListener, SpaceServiceJoinedSpacesListener {
     let changes: AsyncStream<Void>.Continuation
     init(_ changes: AsyncStream<Void>.Continuation) { self.changes = changes }
     func onUpdate(filterUpdates: [SpaceFilterUpdate]) { changes.yield(()) }
+    func onUpdate(roomUpdates: [SpaceListUpdate]) { changes.yield(()) }
 
     static func joined(_ client: Client) async -> [Community] {
         var result = [Community]()

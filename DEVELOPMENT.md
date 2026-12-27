@@ -11,9 +11,9 @@ For an isolated build, set `export LATTICE_APP_DIR="$PWD/work/install"` before r
 ## Conversations
 
 - Drag a room, Space or folder toward the top or bottom of a row in the same section. A line marks where it will move. To group two items, drop one on the center of the other. You can also drag onto a folder, reorder items inside it or drag an item back out. Click the header to collapse it. Right-click the folder to rename or ungroup it. Right-click a grouped room or Space to remove it from the folder. The local layout is saved with the session and removed at sign-out. Search and starred views stay flat.
-- Click a channel or DM to reuse the current tab. Shift-click, ⌘-click, or right-click and choose **Open in New Tab** to open a separate tab. Selecting a room that is already open focuses its tab. Drag a tab left or right to change its position. When the tabs no longer fit, scroll horizontally or use **Show all tabs** to pick a room. With multiple tabs open, click the × to close a tab or press ⌘W or ⌃W to close the active one.
+- Click a room or DM to reuse the current tab. Shift-click, ⌘-click, or right-click and choose **Open in New Tab** to open a separate tab. Selecting a room that is already open focuses its tab. Drag a tab left or right to change its position. When the tabs no longer fit, scroll horizontally or use **Show all tabs** to pick a room. With multiple tabs open, click the × to close a tab or press ⌘W or ⌃W to close the active one.
 - Press ⌘K to switch between joined rooms and direct messages across Spaces. Use the arrow keys and Return, or Escape to cancel. The sidebar field filters the current list.
-- Right-click a channel or Space to mark it as read without opening it. This respects the public receipt preference. **Mute Notifications** silences alerts on this Mac while keeping unread counts visible. A muted Space covers its nested channels, including new ones. Unmuting it preserves independent channel mutes. Local mutes survive restarts and clear at sign-out.
+- Right-click a room or Space to mark it as read without opening it. This respects the public receipt preference. **Mute Notifications** silences alerts on this Mac while keeping unread counts visible. A muted Space covers its nested rooms, including new ones. Unmuting it preserves independent room mutes. Local mutes survive restarts and clear at sign-out.
 - Right-click a message to reply, react, jump to the original, or start a thread. The speech bubbles in the header open the thread browser. Press ⌘[ to return to the room. Drafts are separate for each thread. A failed message has retry and discard actions.
 - Press ⌘F to search locally by sender or text. Search older loads up to five more pages per request. Room and thread bookmarks retain up to 128 reading positions during this session.
 - Press ⇧⌘M for members. Type @ and part of a name to insert a Matrix ID. Typing notices and public receipts are opt-in under Settings → Activity. Room details control server-side muting.
@@ -22,7 +22,7 @@ For an isolated build, set `export LATTICE_APP_DIR="$PWD/work/install"` before r
 
 ## Calls
 
-Use the plus beside Voice channels in a Space to join a persistent room or create one with the required permissions. Selecting the channel opens the lobby. Joining starts the microphone. Choose audio only to skip video. Browse other rooms while connected and use the controls above your account to return or leave. Closing the main window ends the call.
+Use the plus beside Voice rooms in a Space to join a persistent room or create one with the required permissions. Selecting the room opens the lobby. Joining starts the microphone. Choose audio only to skip video. Browse other rooms while connected and use the controls above your account to return or leave. Closing the main window ends the call.
 
 Calls require a MatrixRTC deployment advertising a compatible LiveKit service. This build uses one homeserver-advertised service. It does not ring the room. Calls use transport encryption and the media server can access the streams. Lattice blocks calls in encrypted rooms. Other clients may not recognize the voice room type or use the same service.
 

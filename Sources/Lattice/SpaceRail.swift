@@ -11,6 +11,14 @@ struct SpaceRail: View {
                 }.pointerStyle(.link).help("All rooms").accessibilityLabel("All rooms")
                     .indicator(chat.spaceID == nil && !chat.pinnedOnly)
                 Divider().frame(width: 32).padding(.vertical, 4)
+                Button { chat.hub = .spaces } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "square.stack.3d.up").font(.system(size: 18))
+                        Text("Spaces").font(.caption.weight(.medium))
+                    }
+                    .frame(width: 56, height: 48).contentShape(Rectangle())
+                }
+                .pointerStyle(.link).help("View joined Spaces and find more").accessibilityLabel("Spaces")
                 let groups = chat.folders.groups(chat.graph.roots, in: "spaces")
                 VStack(spacing: 0) {
                     ForEach(groups) { group in
@@ -44,8 +52,8 @@ struct SpaceRail: View {
                             .accessibilityLabel("Pending invitations").allowsHitTesting(false)
                     }
                 }
-                .pointerStyle(.link).help("Rooms and invitations (⌘N)")
-                .keyboardShortcut("n").accessibilityLabel("Rooms and invitations")
+                .pointerStyle(.link).help("Rooms and Spaces (⌘N)")
+                .keyboardShortcut("n").accessibilityLabel("Rooms and Spaces")
             }.padding(.vertical, 8)
         }.scrollIndicators(.hidden).frame(width: 68)
     }

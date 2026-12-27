@@ -54,7 +54,7 @@ enum SidebarTarget: Hashable, Codable {
     }
 
     private func updateMembership() {
-        // Keep the longest override when a channel belongs to several muted Spaces.
+        // Keep the longest override when a room belongs to several muted Spaces.
         var sources = [String: String]()
         for (target, _) in deadlines.sorted(by: { $0.value < $1.value }) {
             guard case .space(let id) = target else { continue }

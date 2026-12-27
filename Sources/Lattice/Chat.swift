@@ -204,7 +204,7 @@ import LatticeKit
                     case .spaces(let edits):
                         spaces.apply(edits)
                         // Buffer incoming alerts until the first Space membership snapshot
-                        // has applied any saved mutes to their channels.
+                        // has applied any saved mutes to their rooms.
                         if alerts == nil {
                             alerts = Task { await LocalAlerts.shared.listen(service, device: client.credentials.device) }
                         }

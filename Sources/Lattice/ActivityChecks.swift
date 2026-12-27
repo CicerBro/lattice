@@ -19,7 +19,7 @@ private func checkSidebarActions() async throws {
     chat.markAsRead(.space("top"), share: false)
     guard chat.rooms.filter(\.hasUnread).map(\.id) == ["other"], chat.selected == "other",
           chat.filter == "other" else { exit(113) }
-    print("PASS channel and nested Space mark as read preserve selection and filters")
+    print("PASS room and nested Space mark as read preserve selection and filters")
 
     let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }
@@ -54,7 +54,7 @@ func checkActivity(_ chat: Chat, table: NSTableView) async {
           !filter.accepts("quiet", mention: false, isDirect: true, mode: .mentions, visible: false),
           filter.accepts("dm", mention: false, isDirect: true, mode: .directAndMentions, visible: false),
           filter.accepts("tag", mention: true, mode: .directAndMentions, visible: false),
-          !filter.accepts("channel", mention: false, mode: .directAndMentions, visible: false),
+          !filter.accepts("room", mention: false, mode: .directAndMentions, visible: false),
           !filter.accepts("openDM", mention: false, isDirect: true, mode: .directAndMentions, visible: true),
           !filter.accepts("mutedDM", mention: false, isDirect: true, mode: .directAndMentions, visible: false, muted: true),
           !filter.accepts("focused", mention: true, mode: .all, visible: true),

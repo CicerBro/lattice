@@ -11,7 +11,7 @@ struct CreateVoiceRoomButton: View {
             Image(systemName: "plus").frame(width: 24, height: 24)
         }
         .foregroundStyle(Ink.secondary).pointerStyle(.link)
-        .help("Browse or create voice channels").accessibilityLabel("Browse or create voice channels")
+        .help("Browse or create voice rooms").accessibilityLabel("Browse or create voice rooms")
         .sheet(isPresented: $showing) { VoiceRoomSheet(chat: chat, space: space) }
     }
 }
@@ -33,13 +33,13 @@ struct VoiceRoomSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("Voice channels", systemImage: "speaker.wave.2.fill").font(.title2.bold())
-            Text("Join a channel in \(space.title). Your microphone and camera stay off until you join a call.")
+            Label("Voice rooms", systemImage: "speaker.wave.2.fill").font(.title2.bold())
+            Text("Join a room in \(space.title). Your microphone and camera stay off until you join a call.")
                 .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
             if loading && !chat.preview {
                 ProgressView().controlSize(.small)
             } else if available.isEmpty {
-                Text("No other voice channels found.").foregroundStyle(.secondary)
+                Text("No other voice rooms found.").foregroundStyle(.secondary)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
@@ -47,7 +47,7 @@ struct VoiceRoomSheet: View {
                             HStack {
                                 Text(room.title).lineLimit(1)
                                 Spacer()
-                                Button("Join channel") { submit(room) }
+                                Button("Join room") { submit(room) }
                             }
                         }
                     }
@@ -55,8 +55,8 @@ struct VoiceRoomSheet: View {
             }
             if canCreate {
                 Divider()
-                Text("New voice channel").font(.headline)
-                TextField("Channel name", text: $name).disabled(unlinked != nil)
+                Text("New voice room").font(.headline)
+                TextField("Room name", text: $name).disabled(unlinked != nil)
                 Text("Space members can join without an invitation. This room and its calls are not end-to-end encrypted.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -68,7 +68,7 @@ struct VoiceRoomSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 if canCreate {
-                    Button(unlinked == nil ? "Create channel" : "Retry linking") { submit(nil) }
+                    Button(unlinked == nil ? "Create room" : "Retry linking") { submit(nil) }
                         .keyboardShortcut(.defaultAction)
                         .disabled(title.isEmpty || title.utf8.count > 255)
                 }
@@ -126,12 +126,12 @@ struct VoiceRoomSheet: View {
                 open(id)
             } catch VoiceRoomError.linkFailed(let id) {
                 unlinked = id
-                issue = "The channel was created but couldn’t be linked to this Space. Retry linking or find it in All rooms."
+                issue = "The room was created but couldn’t be linked to this Space. Retry linking or find it in All rooms."
             } catch VoiceRoomError.permission {
                 issue = "You no longer have permission to add rooms to this Space."
             } catch {
-                issue = room == nil ? "Couldn’t save this channel. Check your connection and permissions." :
-                    "Couldn’t join this channel. You might need an invitation."
+                issue = room == nil ? "Couldn’t save this room. Check your connection and permissions." :
+                    "Couldn’t join this room. You might need an invitation."
             }
         }
     }

@@ -39,7 +39,7 @@ struct VoicePanel: View {
                 .accessibilityHidden(true)
             Text(room.title).font(.system(size: 24, weight: .semibold, design: .rounded)).lineLimit(2)
             if let active = call.room {
-                Text("Leave your current call before joining another channel.")
+                Text("Leave your current call before joining another room.")
                 Button("Return to \(active.title)") { chat.select(active.id, inNewTab: NSEvent.opensRoomInNewTab) }
                     .contextMenu { OpenRoomInNewTab(chat: chat, id: active.id) }
             } else if chat.roomError {
@@ -86,7 +86,7 @@ struct VoicePanel: View {
     }
 }
 
-/// Keep capture state and the hang-up button visible while browsing another channel.
+/// Keep capture state and the hang-up button visible while browsing another room.
 struct VoiceDock: View {
     let chat: Chat
 

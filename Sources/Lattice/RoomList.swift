@@ -20,7 +20,7 @@ struct RoomList: View {
         let rooms = chat.filtered
         let direct = rooms.filter { $0.isDirect && !$0.isVoice }
         let voice = rooms.filter(\.isVoice)
-        let channels = rooms.filter { !$0.isDirect && !$0.isVoice }
+        let regular = rooms.filter { !$0.isDirect && !$0.isVoice }
         return ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -36,13 +36,13 @@ struct RoomList: View {
                         }
                         rows(direct, section: "direct")
                     }
-                    if !channels.isEmpty {
-                        heading("Text channels")
-                        rows(channels, section: "channels")
+                    if !regular.isEmpty {
+                        heading("Rooms")
+                        rows(regular, section: "channels") // Preserve existing folder scopes.
                     }
                     if !voice.isEmpty || (chat.space != nil && chat.filter.isEmpty) {
                         HStack(spacing: 4) {
-                            heading("Voice channels")
+                            heading("Voice rooms")
                             Spacer()
                             if let space = chat.space { CreateVoiceRoomButton(chat: chat, space: space) }
                         }

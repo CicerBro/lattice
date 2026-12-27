@@ -3,15 +3,15 @@ import SwiftUI
 
 enum RoomTask: String, CaseIterable, Identifiable {
     var id: String { rawValue }
-    case direct = "Direct chat", create = "Create room", join = "Join room", invites = "Invitations"
-    case discover = "Discover"
+    case direct = "Direct message", create = "Create room", join = "Join room", invites = "Invitations"
+    case spaces = "Spaces", discover = "Discover"
 
     var hint: String {
         switch self {
         case .direct: "@name:example.org"
         case .create: "Room name"
         case .join: "#alias:example.org or !room:example.org"
-        case .invites, .discover: ""
+        case .invites, .spaces, .discover: ""
         }
     }
 
@@ -20,7 +20,7 @@ enum RoomTask: String, CaseIterable, Identifiable {
         case .direct: "Start chat"
         case .create: "Create"
         case .join: "Join"
-        case .invites, .discover: ""
+        case .invites, .spaces, .discover: ""
         }
     }
 }
@@ -29,6 +29,7 @@ struct RoomHub: View {
     let chat: Chat
     @Environment(\.dismiss) private var dismiss
     @ViewState private var task: RoomTask
+    @ViewState private var browseSpaces = false
     @ViewState private var input = ""
     @ViewState private var working = false
     @ViewState private var error: String?
@@ -41,14 +42,19 @@ struct RoomHub: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Rooms and chats").font(.title2.bold())
+            Text("Rooms and Spaces").font(.title2.bold())
             Picker("Action", selection: $task) {
                 ForEach(RoomTask.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
             if task == .invites {
                 invitations
+            } else if task == .spaces {
+                JoinedSpaces(chat: chat) {
+                    browseSpaces = true
+                    task = .discover
+                }
             } else if task == .discover {
-                Discovery(chat: chat) { perform(discovered: $0) }
+                Discovery(chat: chat, spaces: browseSpaces) { perform(discovered: $0) }
             } else {
                 TextField(task.hint, text: $input).focused($focused)
                     .textFieldStyle(.roundedBorder).controlSize(.large)
@@ -71,8 +77,14 @@ struct RoomHub: View {
             }
         }
         .onAppear { focused = true }
-        .onChange(of: task) { _, _ in input = ""; error = nil; focused = true }
+        .onChange(of: task) { _, value in
+            input = ""
+            error = nil
+            focused = true
+            if value != .discover { browseSpaces = false }
+        }
         .padding(24).frame(width: 568).disabled(working).interactiveDismissDisabled(working)
+        .presentationSizing(.fitted)
     }
 
     private var value: String { input.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -117,6 +129,7 @@ struct RoomHub: View {
                     case .direct: id = try await account.directChat(with: value)
                     case .create: id = try await account.makeRoom(name: value)
                     case .join: id = try await account.join(value)
+                    case .spaces: return
                     case .discover:
                         guard let discovered else { return }
                         id = try await account.join(discovered.id)

@@ -280,6 +280,8 @@ package final class DirectorySync: Sendable {
     private let spaces: SpaceService
     private let spaceRefresh: Task<Void, Never>
     private let spaceTask: TaskHandle
+    private let joinedSpacesTask: TaskHandle
+    private let spaceSignal: AsyncStream<Void>.Continuation
     private let projections: Task<Void, Never>
     package let alerts: AsyncStream<RoomAlert>
     package let updates: AsyncStream<SyncChange>
@@ -297,11 +299,19 @@ package final class DirectorySync: Sendable {
         _ = result.controller().setFilter(kind: .any(filters: [.invite, .all(filters: [.joined, .nonSpace])]))
         spaces = await client.spaceService()
         let (refresh, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        spaceTask = await spaces.subscribeToSpaceFilters(listener: SpaceObserver(signal))
+        spaceSignal = signal
+        let observer = SpaceObserver(signal)
+        spaceTask = await spaces.subscribeToSpaceFilters(listener: observer)
+        joinedSpacesTask = await spaces.subscribeToTopLevelJoinedSpaces(listener: observer)
         spaceRefresh = Task {
+            var previous: [Community]?
             for await _ in refresh {
                 let snapshot = await SpaceObserver.joined(client)
-                if !Task.isCancelled { sink.yield(.spaces([.replace(snapshot)])) }
+                guard !Task.isCancelled else { return }
+                if snapshot != previous {
+                    sink.yield(.spaces([.replace(snapshot)]))
+                    previous = snapshot
+                }
             }
         }
         signal.yield(())
@@ -326,6 +336,7 @@ package final class DirectorySync: Sendable {
     deinit {
         projections.cancel()
         spaceTask.cancel()
+        joinedSpacesTask.cancel()
         spaceRefresh.cancel()
         state.cancel()
         result.entriesStream().cancel()
@@ -334,6 +345,7 @@ package final class DirectorySync: Sendable {
     package func subscribe(_ id: String) async throws {
         try await service.roomListService().resetAndAddRoomSubscriptions(roomIds: [id])
     }
+    package func refreshSpaces() { spaceSignal.yield(()) }
     package func more() { result.controller().addOnePage() }
     package func start() async { await service.start() }
     package func stop() async { await service.stop() }

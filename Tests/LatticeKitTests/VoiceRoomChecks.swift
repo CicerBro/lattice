@@ -21,7 +21,7 @@ func checkVoiceRooms(_ account: Account, member: Account, sync: DirectorySync, e
         }
         if linked && voice { break }
     }
-    require(voice && linked, "persistent voice channel linked to the Space")
+    require(voice && linked, "persistent voice room linked to the Space")
     require(try await !account.open(id).encrypted, "voice room is explicitly unencrypted")
     require(try await !account.availableVoiceRooms(in: space).contains { $0.id == id }, "joined voice room hidden from discovery")
     try await checkRTC(account, roomID: id)

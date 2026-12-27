@@ -21,6 +21,13 @@ struct Discovery: View {
         let id = UUID()
     }
 
+    init(chat: Chat, spaces: Bool, join: @escaping (PublicRoom) -> Void) {
+        self.chat = chat
+        self.join = join
+        _spaces = ViewState(initialValue: spaces)
+        _request = ViewState(initialValue: Request(spaces: spaces))
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {

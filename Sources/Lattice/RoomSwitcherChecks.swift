@@ -34,7 +34,7 @@ func checkRoomTabs(_ chat: Chat, window: NSWindow, editor: NSTextView) async {
     chat.select("mira-direct")
     chat.select("design")
     guard chat.roomTabs.map(\.id) == ["design"] else {
-        print("FAIL normal DM and channel navigation should reuse the active tab")
+        print("FAIL normal DM and room navigation should reuse the active tab")
         exit(123)
     }
     chat.chooseSpace("studio")
