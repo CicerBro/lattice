@@ -14,6 +14,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
         preferences.theme = dark ? .dark : .light
         for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "tabs", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
+            if page == "activity" { preferences.alerts = .directAndMentions }
             var surface = content
             if page == "devices" {
                 let sample = """

@@ -31,6 +31,10 @@ func checkRooms(_ sync: DirectorySync, entries: inout [Channel], recipient: Acco
     require(accepted.isDirect, "accepted direct chat appears in Direct Messages")
     require(try await recipient.open(direct).encrypted, "direct chat encrypted after accepting")
     require(try await creator.directChat(with: user) == direct, "reuse existing direct chat")
+    let writer = try await creator.open(direct)
+    try await writer.send("Hello")
+    let notified = await waitForAlert(sync) { $0.room == direct && $0.isDirect && !$0.mention }
+    require(notified, "Matrix notification for an encrypted DM without a mention")
     try await recipient.leave(direct)
     let park = try await recipient.join("#park:localhost")
     let joined = try await changed(sync, entries: &entries, id: park, invited: false)

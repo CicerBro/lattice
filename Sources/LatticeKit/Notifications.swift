@@ -6,6 +6,7 @@ package struct RoomAlert: Sendable {
     package let event: String
     package let thread: String?
     package let title: String
+    package let isDirect: Bool
     package let mention: Bool
     package let noisy: Bool
 }
@@ -24,8 +25,9 @@ final class Incoming: SyncNotificationListener {
     func onNotification(notification: NotificationItem, roomId: String) {
         guard case let .timeline(event) = notification.event,
               event.senderId() != user, event.timestamp() >= since else { return }
+        let room = notification.roomInfo
         sink.yield(RoomAlert(room: roomId, event: event.eventId(), thread: event.threadRootEventId(),
-                             title: notification.roomInfo.displayName,
+                             title: room.displayName, isDirect: room.isDirect || room.isDm,
                              mention: notification.hasMention == true, noisy: notification.isNoisy == true))
     }
 

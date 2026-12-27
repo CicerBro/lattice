@@ -3,17 +3,24 @@ import LatticeKit
 import UserNotifications
 
 enum AlertMode: String, CaseIterable {
-    case off = "Off", mentions = "Mentions only", all = "All allowed messages"
+    case off = "Off", mentions = "Mentions only", directAndMentions = "DMs and mentions", all = "All allowed messages"
 }
 
 struct AlertFilter {
     private var recent = [String]()
 
-    mutating func accepts(_ event: String, mention: Bool, mode: AlertMode, visible: Bool, muted: Bool = false) -> Bool {
+    mutating func accepts(_ event: String, mention: Bool, isDirect: Bool = false, mode: AlertMode,
+                          visible: Bool, muted: Bool = false) -> Bool {
         guard !recent.contains(event) else { return false }
         if recent.count == 128 { recent.removeFirst() }
         recent.append(event)
-        return !muted && !visible && (mode == .all || (mode == .mentions && mention))
+        guard !muted, !visible else { return false }
+        switch mode {
+        case .off: return false
+        case .mentions: return mention
+        case .directAndMentions: return isDirect || mention
+        case .all: return true
+        }
     }
 }
 
@@ -31,7 +38,7 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
             guard !Task.isCancelled, let chat, chat.directory === service else { return }
             let visible = viewingChat && NSApp.isActive && NSApp.keyWindow?.occlusionState.contains(.visible) == true
                 && chat.selected == alert.room && chat.threadRoot == alert.thread
-            guard filter.accepts(alert.event, mention: alert.mention, mode: preferences?.alerts ?? .off,
+            guard filter.accepts(alert.event, mention: alert.mention, isDirect: alert.isDirect, mode: preferences?.alerts ?? .off,
                                  visible: visible, muted: chat.mutes.contains(alert.room)) else { continue }
             let content = UNMutableNotificationContent()
             content.title = alert.title
