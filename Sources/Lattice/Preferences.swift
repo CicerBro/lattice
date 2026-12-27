@@ -166,6 +166,7 @@ struct PreferencesView: View {
                     LabeledContent("Open Settings", value: "⌘,")
                     LabeledContent("Find messages", value: "⌘F")
                     LabeledContent("Find a room", value: "⌘K")
+                    LabeledContent("Close tab", value: "⌘W or ⌃W")
                     LabeledContent("Show or hide members", value: "⇧⌘M")
                 }
                 Section("Messages") {

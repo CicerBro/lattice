@@ -33,9 +33,17 @@ import LatticeKit
     var hub: RoomTask?
     @ObservationIgnored var pendingRoom: String?
     private(set) var threadRoot: String?
+    private var tabIDs = [String]()
+    var roomTabs: [Channel] {
+        tabIDs.compactMap { id in rooms.first { $0.id == id } }
+    }
     var selected: String? {
         didSet {
             if oldValue != selected {
+                if let selected, !tabIDs.contains(selected) {
+                    tabIDs.append(selected)
+                    if tabIDs.count > 3 { tabIDs.removeFirst() }
+                }
                 members.stop()
                 members = RoomMembers(account: account, room: selected, preview: preview)
                 resetTimeline()
@@ -272,6 +280,7 @@ import LatticeKit
         hub = nil
         posts = []
         selected = nil
+        tabIDs = []
         history = [:]
         previewAlerts = [:]
         lastReceipt = [:]
@@ -299,6 +308,16 @@ import LatticeKit
         pinnedOnly = false
         filter = ""
         ensureSelection()
+    }
+
+    @discardableResult
+    func closeTab(_ id: String) -> Bool {
+        var ids = roomTabs.map(\.id)
+        guard ids.count > 1, let index = ids.firstIndex(of: id) else { return false }
+        ids.remove(at: index)
+        tabIDs = ids
+        if selected == id { select(ids[min(index, ids.count - 1)]) }
+        return true
     }
 
     func select(_ id: String) {

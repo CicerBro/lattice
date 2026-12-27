@@ -5,7 +5,6 @@ struct Workspace: View {
     @Bindable var chat: Chat
     @Environment(Preferences.self) private var preferences
     @Environment(\.openSettings) private var openSettings
-    @ViewState private var recent = [String]()
     @ViewState private var confirmLogout = false
     @ViewState private var info = false
     @ViewState private var fitsMembers = true
@@ -53,11 +52,7 @@ struct Workspace: View {
         .onChange(of: chat.verification.phase) { _, phase in
             if phase == .finished { chat.active?.retryDecryption(chat.posts) }
         }
-        .onChange(of: chat.selected, initial: true) { _, value in
-            guard let value, !recent.contains(value) else { return }
-            recent.append(value)
-            if recent.count > 3 { recent.removeFirst() }
-        }
+        .background(RoomTabShortcuts(chat: chat))
         .sheet(isPresented: $chat.switchingRooms) { RoomSwitcher(chat: chat) }
         .sheet(item: $chat.hub) { RoomHub(chat: chat, initial: $0) }
         .sheet(item: $chat.change) { MessageChangeSheet(chat: chat, change: $0) }
@@ -71,26 +66,12 @@ struct Workspace: View {
     }
 
     var tabs: some View {
-        HStack(spacing: 8) {
+        let rooms = chat.roomTabs
+        return HStack(spacing: 8) {
             Button { chat.switchingRooms = true } label: { Image(systemName: "magnifyingglass").frame(width: 32, height: 28) }
                 .help("Find a room (⌘K)").accessibilityLabel("Find a room")
-            ForEach(recent, id: \.self) { id in
-                if let room = chat.rooms.first(where: { $0.id == id }) {
-                    Button { chat.select(id) } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: room.channelSymbol)
-                            Text(room.title).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .padding(.horizontal, 12).frame(maxWidth: 208).frame(height: 32)
-                        .foregroundStyle(chat.selected == id ? Color.primary : Ink.secondary)
-                        .background(chat.selected == id ? Ink.box : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 8))
-                        .contentShape(Rectangle())
-                    }.pointerStyle(.link)
-                        .contextMenu { SidebarMenu(chat: chat, target: .room(id)) }
-                }
+            ForEach(rooms) { room in
+                RoomTab(chat: chat, room: room, canClose: rooms.count > 1)
             }
             Spacer(minLength: 4)
             if chat.preview {
@@ -276,5 +257,73 @@ struct Workspace: View {
             if chat.threadRoot == nil { TypingLine(chat: chat) }
             MessageBox(chat: chat, room: room)
         }
+    }
+}
+
+private struct RoomTab: View {
+    let chat: Chat
+    let room: Channel
+    let canClose: Bool
+    @ViewState private var hovering = false
+
+    var body: some View {
+        let selected = chat.selected == room.id
+        HStack(spacing: 0) {
+            Button { chat.select(room.id) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: room.channelSymbol)
+                    Text(room.title).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .padding(.leading, 12).frame(height: 32)
+                .contentShape(Rectangle())
+            }
+            if canClose {
+                Button { chat.closeTab(room.id) } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                        .foregroundStyle(hovering ? Color.primary : Ink.secondary)
+                }
+                .accessibilityLabel("Close \(room.title) tab")
+                .help("Close Tab")
+            }
+        }
+        .frame(maxWidth: 208)
+        .foregroundStyle(selected ? Color.primary : Ink.secondary)
+        .background(selected ? Ink.box : hovering ? Ink.selected : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .pointerStyle(.link)
+        .contextMenu { SidebarMenu(chat: chat, target: .room(room.id)) }
+    }
+}
+
+// Handle the shortcut before the composer or macOS Close Window command consumes it.
+private struct RoomTabShortcuts: NSViewRepresentable {
+    let chat: Chat
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class Coordinator { var monitor: Any? }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view, weak chat] event in
+            guard let window = view?.window, event.window === window, window.attachedSheet == nil,
+                  event.charactersIgnoringModifiers?.lowercased() == "w" else { return event }
+            let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            guard modifiers == .control || modifiers == .command,
+                  let chat, !chat.busy, let id = chat.selected else { return event }
+            return chat.closeTab(id) ? nil : event
+        }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+        if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
     }
 }

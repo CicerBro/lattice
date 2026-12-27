@@ -28,3 +28,32 @@ func checkRoomSwitcher(_ chat: Chat, window: NSWindow, editor: NSTextView) async
     try? await Task.sleep(for: .milliseconds(250))
     print("PASS ⌘K opens from the composer, takes focus and jumps across Spaces")
 }
+
+func checkRoomTabs(_ chat: Chat, window: NSWindow, editor: NSTextView) async {
+    chat.select("design")
+    chat.drafts["design"] = "Unsent"
+    chat.select("development")
+    guard chat.closeTab("design"), chat.selected == "development",
+          chat.roomTabs.map(\.id) == ["general", "development"] else { exit(120) }
+    chat.select("design")
+    guard chat.drafts["design"] == "Unsent", chat.closeTab("development"),
+          chat.roomTabs.map(\.id) == ["general", "design"] else { exit(121) }
+    chat.drafts["design"] = nil
+    chat.select("development")
+    chat.select("design")
+    try? await Task.sleep(for: .milliseconds(200))
+    for (flags, expected) in [(NSEvent.ModifierFlags.control, ["general", "development"]), (.command, ["general"])] {
+        window.makeFirstResponder(editor)
+        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: flags == .control ? "\u{17}" : "w",
+            charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)!
+        NSApp.sendEvent(key)
+        try? await Task.sleep(for: .milliseconds(200))
+        guard window.isVisible, chat.selected == expected.last, chat.roomTabs.map(\.id) == expected else {
+            print("FAIL closing a room tab from the composer", flags)
+            exit(119)
+        }
+    }
+    guard !chat.closeTab("general"), chat.selected == "general" else { exit(122) }
+    print("PASS closing background tabs preserves drafts and ⌃W and ⌘W close only the active tab")
+}

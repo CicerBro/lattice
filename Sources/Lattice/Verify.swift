@@ -105,6 +105,7 @@ private func benchmark(_ chat: Chat, _ content: NSView, _ window: NSWindow) asyn
     }
     print("PASS open sender and quoted sender profiles")
     guard let editor = content.find(Composer.Input.self) else { exit(10) }
+    await checkRoomTabs(chat, window: window, editor: editor)
     await checkRoomSwitcher(chat, window: window, editor: editor)
     window.makeFirstResponder(editor)
     await checkMentionCompletion(editor, chat: chat)
