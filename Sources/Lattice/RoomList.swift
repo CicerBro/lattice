@@ -5,6 +5,13 @@ extension Channel {
     var channelSymbol: String { isVoice ? "speaker.wave.2.fill" : isDirect ? "person.fill" : "number" }
 }
 
+extension NSEvent {
+    static var opensRoomInNewTab: Bool {
+        guard let event = NSApp.currentEvent, event.type == .leftMouseUp || event.type == .leftMouseDown else { return false }
+        return !event.modifierFlags.intersection([.command, .shift]).isEmpty
+    }
+}
+
 struct RoomList: View {
     let chat: Chat
     @ViewState private var count = 500
@@ -107,7 +114,9 @@ struct RoomList: View {
 
     private func button(_ room: Channel) -> some View {
         RoomButton(pictures: chat.pictures, room: room, selected: room.id == chat.selected,
-                   pinned: chat.pinned.contains(room.id), muted: chat.mutes.contains(room.id)) { chat.select(room.id) }
+                   pinned: chat.pinned.contains(room.id), muted: chat.mutes.contains(room.id)) {
+            chat.select(room.id, inNewTab: NSEvent.opensRoomInNewTab)
+        }
     }
 }
 

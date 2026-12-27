@@ -71,7 +71,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 chat.closeThread()
                 guard chat.threadRoot == nil, chat.drafts["general"] == "Draft in the room" else { exit(62) }
                 chat.drafts["general"] = nil
-                chat.select("design")
+                chat.select("design", inNewTab: true)
                 guard chat.members.people.count == 4, chat.members.typists == ["@jules:studio.local"] else { exit(70) }
                 chat.showingMembers = true
             }
@@ -83,7 +83,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
             }
             if page == "voice" {
                 chat.showingMembers = false
-                chat.select("studio-lounge")
+                chat.select("studio-lounge", inNewTab: true)
                 guard chat.current?.isVoice == true else { exit(64) }
             }
             if page == "joined", let current = chat.current {

@@ -40,7 +40,8 @@ struct VoicePanel: View {
             Text(room.title).font(.system(size: 24, weight: .semibold, design: .rounded)).lineLimit(2)
             if let active = call.room {
                 Text("Leave your current call before joining another channel.")
-                Button("Return to \(active.title)") { chat.select(active.id) }
+                Button("Return to \(active.title)") { chat.select(active.id, inNewTab: NSEvent.opensRoomInNewTab) }
+                    .contextMenu { OpenRoomInNewTab(chat: chat, id: active.id) }
             } else if chat.roomError {
                 Button("Retry opening this room") { chat.openSelectedRoom() }
             } else if chat.active?.encrypted == true {
@@ -93,7 +94,7 @@ struct VoiceDock: View {
         let call = chat.voice
         if let room = call.room {
             HStack(spacing: 4) {
-                Button { chat.select(room.id) } label: {
+                Button { chat.select(room.id, inNewTab: NSEvent.opensRoomInNewTab) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Label(call.preview ? "Preview" : call.phase.rawValue, systemImage: "waveform")
                             .font(.caption.weight(.semibold))
@@ -103,6 +104,7 @@ struct VoiceDock: View {
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).pointerStyle(.link).help("Return to \(room.title)")
+                .contextMenu { OpenRoomInNewTab(chat: chat, id: room.id) }
                 VoiceControls(call: call, compact: true)
             }
             .padding(.horizontal, 12).frame(height: 56)

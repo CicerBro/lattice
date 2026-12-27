@@ -33,17 +33,13 @@ import LatticeKit
     var hub: RoomTask?
     @ObservationIgnored var pendingRoom: String?
     private(set) var threadRoot: String?
-    private var tabIDs = [String]()
+    private(set) var tabIDs = [String]()
     var roomTabs: [Channel] {
         tabIDs.compactMap { id in rooms.first { $0.id == id } }
     }
-    var selected: String? {
+    private(set) var selected: String? {
         didSet {
             if oldValue != selected {
-                if let selected, !tabIDs.contains(selected) {
-                    tabIDs.append(selected)
-                    if tabIDs.count > 3 { tabIDs.removeFirst() }
-                }
                 members.stop()
                 members = RoomMembers(account: account, room: selected, preview: preview)
                 resetTimeline()
@@ -320,7 +316,18 @@ import LatticeKit
         return true
     }
 
-    func select(_ id: String) {
+    func select(_ id: String, inNewTab: Bool = false) {
+        if !tabIDs.contains(id) {
+            if inNewTab || tabIDs.isEmpty {
+                tabIDs.append(id)
+                if tabIDs.count > 3 { tabIDs.removeFirst() }
+            } else {
+                // An empty Space can leave the workspace without a selected room.
+                let index = selected.flatMap { tabIDs.firstIndex(of: $0) } ?? tabIDs.count - 1
+                tabIDs[index] = id
+            }
+        }
+
         if space?.members.contains(id) == false { spaceID = nil }
         if pinnedOnly && !pinned.contains(id) { pinnedOnly = false }
         if !pinnedOnly && filter.isEmpty && !folders.folders.isEmpty,

@@ -20,10 +20,10 @@ struct RoomSwitcher: View {
         return exact + partial
     }
 
-    private func open(_ room: Channel) {
+    private func open(_ room: Channel, inNewTab: Bool = false) {
         chat.switchingRooms = false
         chat.filter = ""
-        chat.select(room.id)
+        chat.select(room.id, inNewTab: inNewTab)
     }
 
     var body: some View {
@@ -51,7 +51,7 @@ struct RoomSwitcher: View {
                     ScrollView {
                         LazyVStack(spacing: 4) {
                             ForEach(rooms) { room in
-                                Button { open(room) } label: {
+                                Button { open(room, inNewTab: NSEvent.opensRoomInNewTab) } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: room.channelSymbol).frame(width: 20)
                                         Text(room.title).lineLimit(1)

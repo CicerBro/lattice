@@ -19,7 +19,8 @@ func checkRoomSwitcher(_ chat: Chat, window: NSWindow, editor: NSTextView) async
     try? await Task.sleep(for: .milliseconds(120))
     field.doCommand(by: #selector(NSResponder.insertNewline(_:)))
     try? await Task.sleep(for: .milliseconds(500))
-    guard !chat.switchingRooms, chat.selected == "mira-direct", chat.spaceID == nil else {
+    guard !chat.switchingRooms, chat.selected == "mira-direct", chat.spaceID == nil,
+          chat.roomTabs.map(\.id) == ["mira-direct"] else {
         print("FAIL ⌘K direct message selection")
         exit(96)
     }
@@ -30,16 +31,29 @@ func checkRoomSwitcher(_ chat: Chat, window: NSWindow, editor: NSTextView) async
 }
 
 func checkRoomTabs(_ chat: Chat, window: NSWindow, editor: NSTextView) async {
+    chat.select("mira-direct")
+    chat.select("design")
+    guard chat.roomTabs.map(\.id) == ["design"] else {
+        print("FAIL normal DM and channel navigation should reuse the active tab")
+        exit(123)
+    }
+    chat.chooseSpace("studio")
+    chat.select("general")
+    chat.select("design", inNewTab: true)
+    chat.select("development", inNewTab: true)
+    chat.select("design")
+    chat.select("feedback")
+    guard chat.roomTabs.map(\.id) == ["general", "feedback", "development"] else { exit(124) }
     chat.select("design")
     chat.drafts["design"] = "Unsent"
-    chat.select("development")
+    chat.select("development", inNewTab: true)
     guard chat.closeTab("design"), chat.selected == "development",
           chat.roomTabs.map(\.id) == ["general", "development"] else { exit(120) }
-    chat.select("design")
+    chat.select("design", inNewTab: true)
     guard chat.drafts["design"] == "Unsent", chat.closeTab("development"),
           chat.roomTabs.map(\.id) == ["general", "design"] else { exit(121) }
     chat.drafts["design"] = nil
-    chat.select("development")
+    chat.select("development", inNewTab: true)
     chat.select("design")
     try? await Task.sleep(for: .milliseconds(200))
     for (flags, expected) in [(NSEvent.ModifierFlags.control, ["general", "development"]), (.command, ["general"])] {
@@ -55,5 +69,6 @@ func checkRoomTabs(_ chat: Chat, window: NSWindow, editor: NSTextView) async {
         }
     }
     guard !chat.closeTab("general"), chat.selected == "general" else { exit(122) }
+    print("PASS normal navigation reuses the active tab and explicit opens avoid duplicates")
     print("PASS closing background tabs preserves drafts and ⌃W and ⌘W close only the active tab")
 }

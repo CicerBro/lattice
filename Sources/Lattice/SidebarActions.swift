@@ -110,12 +110,30 @@ extension Channel {
     }
 }
 
+struct OpenRoomInNewTab: View {
+    let chat: Chat
+    let id: String
+
+    var body: some View {
+        if !chat.tabIDs.contains(id) {
+            Button("Open in New Tab", systemImage: "plus.square.on.square") {
+                if chat.switchingRooms {
+                    chat.switchingRooms = false
+                    chat.filter = ""
+                }
+                chat.select(id, inNewTab: true)
+            }
+        }
+    }
+}
+
 struct SidebarMenu: View {
     let chat: Chat
     let target: SidebarTarget
     @Environment(Preferences.self) private var preferences
 
     var body: some View {
+        if case .room(let id) = target { OpenRoomInNewTab(chat: chat, id: id) }
         Button("Mark as Read", systemImage: "checkmark") {
             chat.markAsRead(target, share: preferences.publicReceipts)
         }.disabled(chat.readTasks[target] != nil)
