@@ -3,16 +3,19 @@ import LatticeKit
 
 struct SpaceRail: View {
     let chat: Chat
+    @Environment(Preferences.self) private var preferences
     var body: some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 8) {
-                VStack(spacing: 4) {
-                    groupButton(.home)
-                    groupButton(.favourites)
-                    groupButton(.people)
-                    groupButton(.outside)
+                let visible = preferences.visibleGroups
+                if !visible.isEmpty {
+                    VStack(spacing: 4) {
+                        ForEach(visible, id: \.self) { group in
+                            groupButton(group)
+                        }
+                    }
+                    Divider().frame(width: 32).padding(.vertical, 4)
                 }
-                Divider().frame(width: 32).padding(.vertical, 4)
                 Button { chat.hub = .spaces } label: {
                     VStack(spacing: 4) {
                         Image(systemName: "square.stack.3d.up").font(.system(size: 18))
@@ -49,12 +52,13 @@ struct SpaceRail: View {
         }.scrollIndicators(.hidden).frame(width: 68)
     }
 
-    private func groupButton(_ scope: RoomScope) -> some View {
+    private func groupButton(_ group: SidebarGroup) -> some View {
+        let scope = group.scope
         let active = chat.scope == scope
         return Button { chat.chooseScope(scope) } label: {
             VStack(spacing: 4) {
                 Image(systemName: scope.symbol).font(.system(size: 18)).frame(height: 20)
-                Text(scope == .outside ? "Outside" : scope.title)
+                Text(group.label)
                     .font(.system(size: 11, weight: .medium, design: .rounded)).lineLimit(1)
             }
             .foregroundStyle(active ? Ink.accent : Ink.secondary)

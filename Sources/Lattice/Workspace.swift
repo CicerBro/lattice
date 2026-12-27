@@ -86,10 +86,22 @@ struct Workspace: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 SpaceRail(chat: chat)
+                    .onChange(of: preferences.hiddenGroups) { _, hidden in
+                        if chat.scope != .home, hidden.contains(where: { $0.scope == chat.scope }) {
+                            chat.chooseScope(.home)
+                        }
+                    }
                 Divider()
                 VStack(spacing: 0) {
                     HStack {
-                        Text(chat.space?.title ?? chat.scope.title)
+                        let homeHidden = !preferences[shows: .home]
+                        if homeHidden && chat.scope != .home {
+                            Button { chat.chooseScope(.home) } label: {
+                                Image(systemName: "chevron.left").frame(width: 16, height: 24)
+                            }
+                            .pointerStyle(.link).help("Show all rooms").accessibilityLabel("Show all rooms")
+                        }
+                        Text(homeHidden && chat.scope == .home ? "All rooms" : chat.space?.title ?? chat.scope.title)
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
                             .lineLimit(chat.scope == .outside ? 2 : 1)
                         Spacer()

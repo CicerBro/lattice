@@ -1,3 +1,28 @@
+/// Stable identifiers for sidebar preferences, independent of display names.
+enum SidebarGroup: String, CaseIterable {
+    case home, favourites, people, outside
+
+    var scope: RoomScope {
+        switch self {
+        case .home: .home
+        case .favourites: .favourites
+        case .people: .people
+        case .outside: .outside
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .home: "All joined rooms and direct messages"
+        case .favourites: "Starred rooms and direct messages"
+        case .people: "Direct messages"
+        case .outside: "Rooms outside your joined Spaces, excluding direct messages"
+        }
+    }
+
+    var label: String { self == .outside ? "Outside" : scope.title }
+}
+
 /// Built-in lists are local views of the same rooms. Only a Matrix Space has a room ID.
 enum RoomScope: Equatable {
     case home, favourites, people, outside

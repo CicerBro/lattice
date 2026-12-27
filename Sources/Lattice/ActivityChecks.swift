@@ -44,7 +44,25 @@ private func checkSidebarActions() async throws {
     print("PASS persistent, overlapping and expired mutes follow Space membership")
 }
 
+private func checkGroupPreferences() {
+    let suite = "Lattice.sidebar-tests." + UUID().uuidString
+    guard let store = UserDefaults(suiteName: suite) else { exit(144) }
+    defer { store.removePersistentDomain(forName: suite) }
+    let preferences = Preferences(store: store)
+    let groups = SidebarGroup.allCases
+    guard preferences.visibleGroups == groups else { exit(145) }
+    for group in groups {
+        preferences[shows: group] = false
+        let restored = Preferences(store: store)
+        guard restored.visibleGroups == groups.filter({ $0 != group }) else { exit(146) }
+        preferences[shows: group] = true
+    }
+    guard Preferences(store: store).visibleGroups == groups else { exit(147) }
+    print("PASS sidebar group preferences default to visible and persist independently")
+}
+
 private func checkBuiltInGroups() {
+    checkGroupPreferences()
     let chat = Chat()
     chat.preview = true
     var dm = Channel("dm", "Mira")

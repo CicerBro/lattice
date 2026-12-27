@@ -19,6 +19,7 @@ Choose **Lattice → Check for Updates** to check GitHub Releases. Automatic che
 ## Using Lattice
 
 - **Browse your rooms.** Home shows all joined rooms and direct messages. Favourites shows starred conversations, People lists direct messages, and Outside shows rooms that belong to none of your joined Spaces.
+- **Customize the sidebar.** Choose which built-in groups appear on this Mac in **Settings → Sidebar**. If you hide Home, use the back arrow above the room list to return to all rooms.
 - **Find your Spaces.** Click **Spaces** in the left sidebar to see the Spaces you’ve joined, including nested ones. A Space groups related rooms. You can join a room on its own or choose **Browse public Spaces** to find communities.
 - **Organize conversations.** Drag a room or Space onto another to create a folder. Drop at a row’s edge to reorder items or move a whole folder. Layouts are local to the session and cleared on sign-out.
 - **Move between rooms.** Press **⌘K** to jump across Spaces and DMs. Press **⌘F** to search decrypted messages and load older history in batches.

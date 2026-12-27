@@ -14,6 +14,19 @@ enum Theme: String, CaseIterable {
 @Observable final class Preferences {
     private let defaults: UserDefaults?
     var pane: SettingsPane = .appearance
+    private(set) var hiddenGroups: Set<SidebarGroup> {
+        didSet { defaults?.set(hiddenGroups.map(\.rawValue).sorted(), forKey: "hiddenSidebarGroups") }
+    }
+    var visibleGroups: [SidebarGroup] {
+        SidebarGroup.allCases.filter { !hiddenGroups.contains($0) }
+    }
+    subscript(shows group: SidebarGroup) -> Bool {
+        get { !hiddenGroups.contains(group) }
+        set {
+            if newValue { hiddenGroups.remove(group) }
+            else { hiddenGroups.insert(group) }
+        }
+    }
     var showRoomAvatars: Bool {
         didSet { defaults?.set(showRoomAvatars, forKey: "showRoomAvatars") }
     }
@@ -46,6 +59,8 @@ enum Theme: String, CaseIterable {
     }
 
     init(store: UserDefaults? = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil ? .standard : nil) {
+        let hidden = store?.stringArray(forKey: "hiddenSidebarGroups") ?? []
+        hiddenGroups = Set(hidden.compactMap(SidebarGroup.init(rawValue:)))
         alerts = AlertMode(rawValue: store?.string(forKey: "alerts") ?? "") ?? .off
         showNotificationPreviews = store?.bool(forKey: Self.previewKey) ?? false
         publicReceipts = store?.bool(forKey: "publicReceipts") ?? false
@@ -58,13 +73,14 @@ enum Theme: String, CaseIterable {
 }
 
 enum SettingsPane: String, CaseIterable {
-    case account = "Account", appearance = "Appearance", activity = "Activity", shortcuts = "Shortcuts"
-    case updates = "Updates"
+    case account = "Account", appearance = "Appearance", sidebar = "Sidebar"
+    case activity = "Activity", shortcuts = "Shortcuts", updates = "Updates"
 
     var icon: String {
         switch self {
         case .account: "person.crop.circle.fill"
         case .appearance: "circle.lefthalf.filled"
+        case .sidebar: "sidebar.left"
         case .activity: "bell.fill"
         case .shortcuts: "keyboard"
         case .updates: "arrow.triangle.2.circlepath.circle"
@@ -136,6 +152,27 @@ struct PreferencesView: View {
                     Toggle("Show avatars in the room list", isOn: $preferences.showRoomAvatars)
                     Toggle("Show topic in the room header", isOn: $preferences.showTopics)
                 }.toggleStyle(.switch).tint(.accentColor)
+            case .sidebar:
+                Section {
+                    ForEach(SidebarGroup.allCases, id: \.self) { group in
+                        Toggle(isOn: $preferences[shows: group]) {
+                            HStack(spacing: 12) {
+                                Image(systemName: group.scope.symbol)
+                                    .frame(width: 20).foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(group.label)
+                                    Text(group.detail).font(.callout).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Built-in groups")
+                } footer: {
+                    Text("Hiding a group only removes its shortcut on this Mac. You can still find any room with ⌘K.")
+                }
+                .toggleStyle(.switch).tint(.accentColor)
             case .account:
                 if chat.joined {
                     Group {
