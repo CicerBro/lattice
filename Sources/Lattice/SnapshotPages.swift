@@ -12,7 +12,7 @@ private func snapshotHost<Content: View>(rootView: Content) -> NSHostingView<Con
 func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window: NSWindow, content: NSView) async {
     for dark in [false, true] {
         preferences.theme = dark ? .dark : .light
-        for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
+        for page in ["login", "devices", "rooms", "folders", "collapsed", "switcher", "threads", "thread", "members", "channels", "voice", "joined", "direct", "tabs", "nested", "details", "hub", "invites", "discover", "find", "edit", "emoji", "attachment", "viewer", "comparison", "history", "playback", "settings", "account", "activity", "updates", "shortcuts"] {
             preferences.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == page } ?? .appearance
             var surface = content
             if page == "devices" {
@@ -96,6 +96,13 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 chat.select("mira-direct")
                 guard chat.current?.isDirect == true, chat.members.people.count == 2,
                       chat.members.typists.isEmpty else { exit(63) }
+            }
+            let previousTabs = chat.tabIDs
+            if page == "tabs" {
+                for room in chat.rooms where !previousTabs.contains(room.id) {
+                    chat.select(room.id, inNewTab: true)
+                }
+                guard chat.roomTabs.count == chat.rooms.count else { exit(127) }
             }
             if page == "nested" {
                 chat.chooseSpace("lab")
@@ -187,6 +194,10 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
             }
             capture(content, at: "\(dir)/\(page)-\(dark ? "dark" : "light").png")
             if ["devices", "edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover"].contains(page) { surface.removeFromSuperview() }
+            if page == "tabs" {
+                chat.select("mira-direct")
+                for id in chat.tabIDs where !previousTabs.contains(id) { chat.closeTab(id) }
+            }
             if page == "playback" {
                 let player = content.find(NSTableView.self).flatMap { ($0.view(atColumn: 0, row: 2, makeIfNecessary: false) as? MessageCell)?.playback }
                 guard player?.player != nil else { exit(55) }

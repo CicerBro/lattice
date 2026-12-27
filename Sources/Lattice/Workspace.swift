@@ -66,14 +66,10 @@ struct Workspace: View {
     }
 
     var tabs: some View {
-        let rooms = chat.roomTabs
-        return HStack(spacing: 8) {
+        HStack(spacing: 8) {
             Button { chat.switchingRooms = true } label: { Image(systemName: "magnifyingglass").frame(width: 32, height: 28) }
                 .help("Find a room (⌘K)").accessibilityLabel("Find a room")
-            ForEach(rooms) { room in
-                RoomTab(chat: chat, room: room, canClose: rooms.count > 1)
-            }
-            Spacer(minLength: 4)
+            RoomTabStrip(chat: chat, rooms: chat.roomTabs)
             if chat.preview {
                 Button("Exit preview") { Task { await chat.exitPreview() } }.foregroundStyle(Ink.accent)
             } else if ["Sync stopped", "Offline"].contains(chat.connection) {
@@ -260,6 +256,51 @@ struct Workspace: View {
     }
 }
 
+private struct RoomTabStrip: View {
+    let chat: Chat
+    let rooms: [Channel]
+
+    var body: some View {
+        GeometryReader { area in
+            let available = (area.size.width + 8) / CGFloat(max(1, rooms.count)) - 8
+            let width = min(208, max(148, available.rounded(.down)))
+            HStack(spacing: 8) {
+                ScrollViewReader { reader in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 8) {
+                            ForEach(rooms) { room in
+                                RoomTab(chat: chat, room: room, canClose: rooms.count > 1)
+                                    .frame(width: width)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                    .onChange(of: chat.selected, initial: true) { _, id in
+                        if let id { reader.scrollTo(id) }
+                    }
+                    .onChange(of: area.size.width) {
+                        if let id = chat.selected { reader.scrollTo(id) }
+                    }
+                }
+                if available < width {
+                    Menu {
+                        ForEach(rooms) { room in
+                            Button(room.title, systemImage: chat.selected == room.id ? "checkmark" : room.channelSymbol) {
+                                chat.select(room.id)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down").frame(width: 28, height: 28)
+                    }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help("Show all tabs").accessibilityLabel("Show all tabs")
+                }
+            }
+        }
+        .frame(height: 32)
+    }
+}
+
 private struct RoomTab: View {
     let chat: Chat
     let room: Channel
@@ -291,7 +332,6 @@ private struct RoomTab: View {
                 .help("Close Tab")
             }
         }
-        .frame(maxWidth: 208)
         .foregroundStyle(selected ? Color.primary : Ink.secondary)
         .background(selected ? Ink.box : hovering ? Ink.selected : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())

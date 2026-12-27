@@ -35,7 +35,13 @@ import LatticeKit
     private(set) var threadRoot: String?
     private(set) var tabIDs = [String]()
     var roomTabs: [Channel] {
-        tabIDs.compactMap { id in rooms.first { $0.id == id } }
+        let open = Set(tabIDs)
+        var byID = [String: Channel]()
+        for room in rooms where open.contains(room.id) {
+            byID[room.id] = room
+            if byID.count == open.count { break }
+        }
+        return tabIDs.compactMap { byID[$0] }
     }
     private(set) var selected: String? {
         didSet {
@@ -320,7 +326,6 @@ import LatticeKit
         if !tabIDs.contains(id) {
             if inNewTab || tabIDs.isEmpty {
                 tabIDs.append(id)
-                if tabIDs.count > 3 { tabIDs.removeFirst() }
             } else {
                 // An empty Space can leave the workspace without a selected room.
                 let index = selected.flatMap { tabIDs.firstIndex(of: $0) } ?? tabIDs.count - 1

@@ -41,7 +41,17 @@ func checkRoomTabs(_ chat: Chat, window: NSWindow, editor: NSTextView) async {
     chat.select("general")
     chat.select("design", inNewTab: true)
     chat.select("development", inNewTab: true)
+    let extra = ["announcements", "feedback", "photography", "music", "weekend", "mira-direct"]
+    for id in extra { chat.select(id, inNewTab: true) }
+    guard chat.roomTabs.map(\.id) == ["general", "design", "development"] + extra,
+          chat.selected == extra.last else {
+        print("FAIL opening more tabs evicted an existing room")
+        exit(125)
+    }
     chat.select("design")
+    for id in extra { chat.closeTab(id) }
+    guard chat.selected == "design" else { exit(126) }
+    print("PASS opening nine tabs preserves every room in order")
     chat.select("feedback")
     guard chat.roomTabs.map(\.id) == ["general", "feedback", "development"] else { exit(124) }
     chat.select("design")
