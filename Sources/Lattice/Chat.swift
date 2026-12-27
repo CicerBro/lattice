@@ -312,6 +312,12 @@ import LatticeKit
         ensureSelection()
     }
 
+    func moveTab(_ id: String, to target: String) {
+        guard id != target, let from = tabIDs.firstIndex(of: id),
+              let to = tabIDs.firstIndex(of: target) else { return }
+        tabIDs.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to)
+    }
+
     @discardableResult
     func closeTab(_ id: String) -> Bool {
         var ids = roomTabs.map(\.id)

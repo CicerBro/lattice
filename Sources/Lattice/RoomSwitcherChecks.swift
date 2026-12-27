@@ -48,6 +48,18 @@ func checkRoomTabs(_ chat: Chat, window: NSWindow, editor: NSTextView) async {
         print("FAIL opening more tabs evicted an existing room")
         exit(125)
     }
+    let original = chat.tabIDs
+    chat.moveTab("mira-direct", to: "general")
+    guard chat.tabIDs == ["mira-direct"] + original.dropLast(), chat.selected == "mira-direct" else { exit(128) }
+    chat.moveTab("mira-direct", to: "weekend")
+    chat.moveTab("general", to: "design")
+    guard chat.tabIDs == ["design", "general"] + original.dropFirst(2), chat.selected == "mira-direct" else { exit(129) }
+    chat.moveTab("design", to: "design")
+    chat.moveTab("general", to: "missing")
+    chat.moveTab("missing", to: "general")
+    chat.moveTab("general", to: "design")
+    guard chat.tabIDs == original else { exit(130) }
+    print("PASS reordering active and background tabs preserves the selected room")
     chat.select("design")
     for id in extra { chat.closeTab(id) }
     guard chat.selected == "design" else { exit(126) }

@@ -78,7 +78,8 @@ struct Workspace: View {
         }
         .buttonStyle(.plain)
         .padding(.leading, 92).padding(.trailing, 16)
-        .frame(height: 38).background(Ink.rail).simultaneousGesture(WindowDragGesture()) // grid: ok measured Discord geometry
+        .frame(height: 38) // grid: ok measured Discord geometry
+        .background(Ink.rail.gesture(WindowDragGesture()))
     }
 
     var navigation: some View {
@@ -259,21 +260,39 @@ struct Workspace: View {
 private struct RoomTabStrip: View {
     let chat: Chat
     let rooms: [Channel]
+    @GestureState private var drag: DragGesture.Value?
 
     var body: some View {
         GeometryReader { area in
-            let available = (area.size.width + 8) / CGFloat(max(1, rooms.count)) - 8
+            let available = area.size.width / CGFloat(max(1, rooms.count)) - 8
             let width = min(208, max(148, available.rounded(.down)))
+            let stride = width + 8
+            let move = drag.flatMap { RoomTabDrag($0, stride: stride, count: rooms.count) }
             HStack(spacing: 8) {
                 ScrollViewReader { reader in
                     ScrollView(.horizontal) {
-                        LazyHStack(spacing: 8) {
-                            ForEach(rooms) { room in
+                        LazyHStack(spacing: 0) {
+                            ForEach(rooms.enumerated(), id: \.element.id) { index, room in
+                                let moving = move?.from == index
                                 RoomTab(chat: chat, room: room, canClose: rooms.count > 1)
                                     .frame(width: width)
+                                    .background(moving ? Ink.selected : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                                    .padding(.horizontal, 4)
+                                    .zIndex(moving ? 1 : 0)
+                                    .offset(x: move?.displacement(of: index) ?? 0) // grid: ok follows the drag
+                                    .animation(moving || move == nil ? nil : .snappy(duration: 0.15), value: move?.to)
                             }
                         }
+                        .highPriorityGesture(
+                            DragGesture(minimumDistance: 5)
+                                .updating($drag) { value, state, _ in state = value }
+                                .onEnded { value in
+                                    guard let drop = RoomTabDrag(value, stride: stride, count: rooms.count) else { return }
+                                    chat.moveTab(rooms[drop.from].id, to: rooms[drop.to].id)
+                                }
+                        )
                     }
+                    .frame(maxWidth: stride * CGFloat(rooms.count))
                     .scrollIndicators(.hidden)
                     .onChange(of: chat.selected, initial: true) { _, id in
                         if let id { reader.scrollTo(id) }
