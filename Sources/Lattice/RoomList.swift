@@ -37,7 +37,7 @@ struct RoomList: View {
                         rows(direct, section: "direct")
                     }
                     if !channels.isEmpty {
-                        heading(chat.pinnedOnly ? "Starred rooms" : "Text channels")
+                        heading("Text channels")
                         rows(channels, section: "channels")
                     }
                     if !voice.isEmpty || (chat.space != nil && chat.filter.isEmpty) {

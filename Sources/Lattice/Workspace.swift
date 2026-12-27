@@ -89,7 +89,7 @@ struct Workspace: View {
                 Divider()
                 VStack(spacing: 0) {
                     HStack {
-                        Text(chat.space?.title ?? (chat.preview ? "All rooms" : String(chat.user.split(separator: ":", maxSplits: 1).last ?? "Matrix")))
+                        Text(chat.pinnedOnly ? "Starred rooms" : chat.space?.title ?? "All rooms")
                             .font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1)
                         Spacer()
                         Text("\(chat.filtered.count)").foregroundStyle(Ink.secondary).monospacedDigit()

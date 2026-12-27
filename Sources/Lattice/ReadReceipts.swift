@@ -26,6 +26,8 @@ final class ReadReceipts: NSButton {
         setAccessibilityLabel(label)
         faces.sizingOptions = []
         addSubview(faces)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.inVisibleRect, .cursorUpdate, .activeInKeyWindow],
+                                       owner: self, userInfo: nil))
     }
 
     required init?(coder: NSCoder) { nil }
@@ -39,9 +41,8 @@ final class ReadReceipts: NSButton {
         super.hitTest(point) == nil ? nil : self
     }
 
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        addCursorRect(visibleRect, cursor: .pointingHand)
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.pointingHand.set()
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -84,6 +85,8 @@ private struct ReaderFaces: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .contentShape(Rectangle())
+        .pointerStyle(.link)
         .onAppear { members.load() }
     }
 }
