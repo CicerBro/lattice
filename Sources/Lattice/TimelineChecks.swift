@@ -33,6 +33,13 @@ func checkTimeline(_ chat: Chat, table: NSTableView) async {
     guard visible(original) else { print("FAIL jump to original"); exit(85) }
     print("PASS jump to unread, contextual actions and quote navigation")
     guard let entry = table.view(atColumn: 0, row: i + 1, makeIfNecessary: true) as? MessageCell else { exit(86) }
+    guard let heart = entry.reactions.subviews.first as? PointingButton else { exit(86) }
+    let tip = entry.reactions.view(heart, stringForToolTip: 0, point: .zero, userData: nil)
+    let time = (chat.posts[i].date + 42).formatted(date: .abbreviated, time: .standard)
+    guard tip.hasPrefix("❤️  3\nRobin (\(chat.user)) · \(time)"),
+          tip.contains("Jules"), tip.contains("Mira"), !tip.contains("Theo"),
+          tip.hasSuffix("Remove your reaction") else { print("FAIL reaction details"); exit(86) }
+    print("PASS reaction hover shows the emoji, senders and local time")
     entry.reactions.showMenu(entry)
     try? await Task.sleep(for: .milliseconds(300))
     guard let card = entry.reactions.popover, card.isShown else { print("FAIL emoji picker"); exit(87) }

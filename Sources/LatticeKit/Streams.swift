@@ -177,8 +177,10 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
         post.quote = quote
     }
     post.reactions = event.reactions.compactMap { reaction in
-        let people = Set(reaction.senders.map(\.senderId))
-        return people.isEmpty ? nil : EmojiCount(reaction.key, people.count, mine: people.contains(user))
+        let senders = Dictionary(reaction.senders.map {
+            ($0.senderId, Date(timeIntervalSince1970: Double($0.timestamp) / 1000))
+        }, uniquingKeysWith: max)
+        return senders.isEmpty ? nil : EmojiCount(reaction.key, senders: senders, user: user)
     }.sorted { $0.key < $1.key }
     return post
 }

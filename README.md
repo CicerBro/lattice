@@ -23,7 +23,7 @@ Choose **Lattice → Check for Updates** to check GitHub Releases. Automatic che
 - **Find your Spaces.** Click **Spaces** in the left sidebar to see the Spaces you’ve joined, including nested ones. A Space groups related rooms. You can join a room on its own or choose **Browse public Spaces** to find communities.
 - **Organize conversations.** Drag a room or Space onto another to create a folder. Drop at a row’s edge to reorder items or move a whole folder. Layouts are local to the session and cleared on sign-out.
 - **Move between rooms.** Press **⌘K** to jump across Spaces and DMs. Press **⌘F** to search decrypted messages and load older history in batches.
-- **Follow a discussion.** Reply in a thread, jump to the original message, mention members and react with emoji. Rooms and threads keep separate text drafts.
+- **Follow a discussion.** Reply in a thread, jump to the original message, mention members and react with emoji. Hover over a reaction to see who used that emoji and when. Rooms and threads keep separate text drafts.
 - **Share media.** Paste a screenshot or drop a file into the composer. Zoom images, save originals and play audio or video inline.
 - **Get DM alerts.** Notifications are off by default. In Settings → Activity, set **Notify me** to **DMs and mentions** and allow notifications when macOS asks. Lattice respects Matrix notification rules and skips alerts for the conversation you’re viewing.
 - **Choose what alerts reveal.** Turn on **Show message previews** in Settings → Activity to include message text or attachment captions. Room previews start with the sender’s name, or their Matrix ID if the name is missing or ambiguous. Previews may appear on the Lock Screen. Turn the switch off to keep future alerts generic.

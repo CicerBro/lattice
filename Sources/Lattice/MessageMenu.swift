@@ -75,7 +75,14 @@ extension MessageCell {
     @objc func retry() { onAction?(.retry) }
 }
 
-final class MessageLink: NSButton {
+class PointingButton: NSButton {
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(visibleRect, cursor: .pointingHand)
+    }
+}
+
+final class MessageLink: PointingButton {
     init() {
         super.init(frame: .zero)
         isBordered = false
@@ -84,11 +91,6 @@ final class MessageLink: NSButton {
     }
 
     required init?(coder: NSCoder) { nil }
-
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        addCursorRect(visibleRect, cursor: .pointingHand)
-    }
 }
 
 /// Keep native text selection and links while exposing row actions over the message body.

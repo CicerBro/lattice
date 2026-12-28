@@ -4,6 +4,7 @@ import LatticeKit
 /// Used in both the composer and message reactions. The system palette inserts into the field.
 struct EmojiPicker: View {
     var reactions: [EmojiCount] = []
+    var members: RoomMembers?
     let select: (String) -> Void
     @ViewState private var custom = ""
     @ViewState private var group = 0
@@ -32,8 +33,8 @@ struct EmojiPicker: View {
                                     .padding(.horizontal, 8).frame(height: 28)
                                     .background(entry.mine ? Color.indigo.opacity(0.32) : Color.secondary.opacity(0.12),
                                                 in: RoundedRectangle(cornerRadius: 8))
-                            }.buttonStyle(.plain)
-                                .help(entry.mine ? "Remove your reaction" : "Add your reaction")
+                            }.buttonStyle(.plain).pointerStyle(.link)
+                                .help(entry.tooltip(members: members))
                         }
                     }
                 }.frame(height: 32)

@@ -181,11 +181,18 @@ func verify() async throws {
     }
     print("PASS remote redaction")
     for adding in [true, false] {
+        let started = Date()
         try await reader.react(target, key: "🎯")
         for await edits in writer.updates {
             echoed.apply(edits)
             guard let post = echoed.compactMap({ $0 }).first(where: { $0.eventID == target }) else { continue }
-            if post.reactions.contains(where: { $0.key == "🎯" && $0.count == 1 && !$0.mine }) == adding {
+            let reaction = post.reactions.first { $0.key == "🎯" }
+            if (reaction != nil) == adding {
+                if let reaction {
+                    require(reaction.count == 1 && !reaction.mine, "one remote reaction")
+                    require(reaction.senders[b.credentials.user].map { abs($0.timeIntervalSince(started)) < 60 } == true,
+                            "remote reaction preserves sender and timestamp")
+                }
                 print("PASS remote reaction", adding ? "add" : "remove")
                 break
             }

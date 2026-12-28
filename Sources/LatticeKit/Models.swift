@@ -39,12 +39,15 @@ package struct Quote: Equatable, Sendable {
 
 package struct EmojiCount: Equatable, Sendable {
     package let key: String
-    package var count: Int
-    package var mine: Bool
-    package init(_ key: String, _ count: Int, mine: Bool = false) {
+    package var senders: [String: Date]
+    private let user: String
+    package var count: Int { senders.count }
+    package var mine: Bool { senders[user] != nil }
+
+    package init(_ key: String, senders: [String: Date], user: String) {
         self.key = key
-        self.count = count
-        self.mine = mine
+        self.senders = senders
+        self.user = user
     }
 }
 

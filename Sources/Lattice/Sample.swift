@@ -55,7 +55,12 @@ enum Sample {
                 if FileManager.default.fileExists(atPath: photo.path) { post.attachment = Attachment(local: photo) }
             }
             if room.id == "general" && index == 7 {
-                post.reactions = [EmojiCount("❤️", 3, mine: true), EmojiCount("🔥", 2), EmojiCount("👍", 1)]
+                let robin = "@robin:studio.local", mira = "@mira:studio.local", jules = "@jules:studio.local"
+                post.reactions = [
+                    EmojiCount("❤️", senders: [mira: post.date + 12, jules: post.date + 25, robin: post.date + 42], user: robin),
+                    EmojiCount("🔥", senders: [jules: post.date + 18, mira: post.date + 30], user: robin),
+                    EmojiCount("👍", senders: [mira: post.date + 49], user: robin)
+                ]
             }
             post.editable = pair.0 == "Robin"
             post.receiptID = id

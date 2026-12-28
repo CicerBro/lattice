@@ -17,8 +17,8 @@ final class MessageCell: NSView {
     var mediaHeight: CGFloat = 0
     let reactions = Reactions()
     private(set) var receipts: ReadReceipts?
-    let reactButton = NSButton(image: NSImage(systemSymbolName: "face.smiling",
-                                              accessibilityDescription: "React")!, target: nil, action: nil)
+    let reactButton = PointingButton(image: NSImage(systemSymbolName: "face.smiling",
+                                                    accessibilityDescription: "React")!, target: nil, action: nil)
     let replyButton = NSButton(image: NSImage(systemSymbolName: "arrowshape.turn.up.left.fill",
                                               accessibilityDescription: "Reply")!, target: nil, action: nil)
     var post: Post?
@@ -180,7 +180,7 @@ final class MessageCell: NSView {
             playback.removeFromSuperview()
             self.playback = nil
         }
-        reactions.set(message.reactions)
+        reactions.set(message.reactions, members: members)
         reactions.isHidden = message.reactions.isEmpty
         reactButton.isHidden = !hovering || !canReply
         replyButton.isHidden = !hovering || !canReply
