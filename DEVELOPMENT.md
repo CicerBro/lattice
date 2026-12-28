@@ -4,7 +4,7 @@
 
 ## Build and launch
 
-Run `./build.sh --open` with Swift 6.2 or newer. The first build downloads the pinned Matrix, LiveKit, WebRTC and Sparkle packages. The script installs a signed local build at `~/Applications/Lattice.app`. Quit a running copy before opening a rebuild. A full Xcode installation enables the Icon Composer asset compiler. Command Line Tools alone use the SVG icon fallback.
+Run `./build.sh --open` with Swift 6.2 or newer. The first build downloads the pinned Matrix, LiveKit, WebRTC and Sparkle packages. The script installs a signed local build at `/Applications/Lattice.app` by default. Quit a running copy before opening a rebuild. A full Xcode installation enables the Icon Composer asset compiler. Command Line Tools alone use the SVG icon fallback.
 
 For an isolated build, set `export LATTICE_APP_DIR="$PWD/work/install"` before running the build and test commands. Use **Explore local preview** or the disposable test server for automated checks. Never run them against a personal account. Launching with `--preview` skips session restoration. Choosing **Exit preview** checks for a saved Matrix device before offering a new login. If another session was saved during sign-in, choose **Resume session**.
 

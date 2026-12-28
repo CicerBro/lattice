@@ -10,7 +10,7 @@ from livekit import api, rtc
 
 url = "ws://127.0.0.1:17880"
 secret = secrets.token_hex(32)
-binary = Path(os.environ.get("LATTICE_APP_DIR", Path.home() / "Applications")) / "Lattice.app/Contents/MacOS/Lattice"
+binary = Path(os.environ.get("LATTICE_APP_DIR") or "/Applications") / "Lattice.app/Contents/MacOS/Lattice"
 
 
 def token(identity):

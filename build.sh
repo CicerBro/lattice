@@ -6,7 +6,7 @@ config=release
 swift build -c "$config" --product Lattice
 swift build -c "$config" --product LatticeMedia
 bin="$(swift build -c "$config" --show-bin-path)/Lattice"
-app="${LATTICE_APP_DIR:-$HOME/Applications}/Lattice.app"
+app="${LATTICE_APP_DIR:-/Applications}/Lattice.app"
 if [[ -e "$app" && "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" != local.matrixmacos.Lattice ]]; then
     echo "Another app is installed at $app" >&2
     exit 1

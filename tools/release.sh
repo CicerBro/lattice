@@ -7,7 +7,7 @@ if (( $# > 1 )) || [[ -n "${1:-}" && "$1" != --dry-run ]]; then
     exit 2
 fi
 
-info="${LATTICE_APP_DIR:-$HOME/Applications}/Lattice.app/Contents/Info.plist"
+info="${LATTICE_APP_DIR:-/Applications}/Lattice.app/Contents/Info.plist"
 bundle_value() { plutil -extract "$1" raw "$info"; }
 version=$(bundle_value CFBundleShortVersionString)
 build=$(bundle_value CFBundleVersion)

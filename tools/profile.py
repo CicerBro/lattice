@@ -10,7 +10,7 @@ import time
 parser = argparse.ArgumentParser()
 parser.add_argument("--rooms-only", action="store_true", help="omit popovers, editing and scrolling")
 options = parser.parse_args()
-app = Path(os.environ.get("LATTICE_APP_DIR", Path.home() / "Applications"))
+app = Path(os.environ.get("LATTICE_APP_DIR") or "/Applications")
 binary = app / "Lattice.app/Contents/MacOS/Lattice"
 args = [binary, "--benchmark"]
 if options.rooms_only:

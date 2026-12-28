@@ -2,7 +2,7 @@
 # Package the release bundle after running the checks against that same build.
 set -euo pipefail
 cd "${0:A:h:h}"
-app="${LATTICE_APP_DIR:-$HOME/Applications}/Lattice.app"
+app="${LATTICE_APP_DIR:-/Applications}/Lattice.app"
 app="${app:a}"
 info="$app/Contents/Info.plist"
 plutil -lint "$info"
