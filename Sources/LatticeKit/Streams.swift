@@ -82,6 +82,7 @@ private struct RoomProjection {
         }
         channel.favourite = info.isFavourite
         channel.unread = info.numUnreadMessages
+        channel.unreadNotifications = info.numUnreadNotifications
         channel.mentions = info.numUnreadMentions
         channel.markedUnread = info.isMarkedUnread
         return channel

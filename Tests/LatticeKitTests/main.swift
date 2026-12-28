@@ -138,7 +138,8 @@ func verify() async throws {
             if updated.unread > 0 && updated.mentions > 0 { break }
         }
     }
-    require(inbox.contains { $0.id == room && $0.unread > 0 && $0.mentions > 0 }, "encrypted unread and mention counts")
+    require(inbox.contains { $0.id == room && $0.unread > 0 && $0.unreadNotifications > 0 && $0.mentions > 0 },
+            "encrypted unread, notification and mention counts")
     let notified = await waitForAlert(second) {
         $0.event == target && $0.room == room && $0.mention && !$0.isDirect && $0.title == "Private" &&
         $0.body(showPreview: true) == "Anna Smith: " + text && $0.body(showPreview: false) == "You were mentioned"
@@ -152,7 +153,7 @@ func verify() async throws {
         inbox.apply(diff)
         if inbox.contains(where: { $0.id == room && !$0.hasUnread }) { break }
     }
-    require(inbox.contains { $0.id == room && !$0.hasUnread }, "private receipt clears unread and mentions")
+    require(inbox.contains { $0.id == room && !$0.hasUnread }, "private receipt clears unread, notifications and mentions")
     let reply = UUID().uuidString
     try await reader.send("**\(reply)**", replyingTo: target)
     var echoed = [Post?]()

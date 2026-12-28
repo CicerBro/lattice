@@ -4,6 +4,7 @@ package struct Channel: Identifiable, Equatable, Sendable {
     package let id: String
     package var title, topic: String
     package var unread: UInt64 = 0
+    package var unreadNotifications: UInt64 = 0
     package var mentions: UInt64 = 0
     package var invited = false
     package var isSpace = false
@@ -15,7 +16,7 @@ package struct Channel: Identifiable, Equatable, Sendable {
     package var canInvite = false
     package var favourite = false
     package var markedUnread = false
-    package var hasUnread: Bool { markedUnread || unread > 0 || mentions > 0 }
+    package var hasUnread: Bool { markedUnread || unread > 0 || unreadNotifications > 0 || mentions > 0 }
     package var avatar: String?
     package init(_ id: String, _ title: String, _ topic: String = "", avatar: String? = nil) {
         self.avatar = avatar

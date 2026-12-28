@@ -105,6 +105,7 @@ extension Chat {
 extension Channel {
     mutating func clearUnread() {
         unread = 0
+        unreadNotifications = 0
         mentions = 0
         markedUnread = false
     }

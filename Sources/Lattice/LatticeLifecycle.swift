@@ -6,6 +6,10 @@ final class LatticeLifecycle: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        LocalAlerts.shared.refreshBadge()
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
         guard !visible, let open = LocalAlerts.shared.openWindow else { return true }
         open(id: "main")

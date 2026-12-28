@@ -1,6 +1,37 @@
 import AppKit
 import LatticeKit
 
+private func checkDockBadge() throws {
+    let chat = Chat()
+    chat.preview = true
+    var room = Channel("room", "Room")
+    room.unread = 12
+    room.unreadNotifications = 5
+    room.mentions = 2
+    var dm = Channel("dm", "DM")
+    dm.isDirect = true
+    dm.unread = 4
+    dm.unreadNotifications = 3
+    dm.mentions = 1
+    var quiet = Channel("quiet", "Quiet")
+    quiet.unread = 8
+    quiet.markedUnread = true
+    chat.rooms = [room, dm, quiet]
+    chat.filter = "quiet"
+    guard chat.badgeCount(for: .off) == 0, chat.badgeCount(for: .mentions) == 3,
+          chat.badgeCount(for: .directAndMentions) == 5, chat.badgeCount(for: .all) == 8
+    else { print("FAIL Dock notification modes"); exit(1) }
+    chat.spaces = [Community("top", "Top", ["sub"]), Community("sub", "Sub", ["room"])]
+    try chat.mutes.set(.space("top"), until: .distantFuture)
+    guard chat.badgeCount(for: .all) == 3 else { print("FAIL Dock Space mute"); exit(1) }
+    try chat.mutes.set(.room("dm"), until: .distantFuture)
+    guard chat.badgeCount(for: .directAndMentions) == 0 else { print("FAIL Dock DM mute"); exit(1) }
+    try chat.mutes.set(.room("dm"), until: nil)
+    chat.markAsRead(.room("dm"), share: false)
+    guard chat.badgeCount(for: .all) == 0 else { print("FAIL Dock mark as read"); exit(1) }
+    print("PASS Dock counts follow notification modes, room and Space mutes, and read state")
+}
+
 private func checkSidebarActions() async throws {
     let chat = Chat()
     chat.preview = true
@@ -95,7 +126,10 @@ private func checkBuiltInGroups() {
 
 func checkActivity(_ chat: Chat, table: NSTableView) async {
     checkBuiltInGroups()
-    do { try await checkSidebarActions() }
+    do {
+        try checkDockBadge()
+        try await checkSidebarActions()
+    }
     catch { print("FAIL sidebar actions", error); exit(118) }
     var filter = AlertFilter()
     guard !filter.accepts("off", mention: true, mode: .off, visible: false),
