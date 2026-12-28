@@ -20,12 +20,26 @@ package struct RoomAlert: Sendable {
         isDirect = info.isDirect || info.isDm
         mention = notification.hasMention == true
         noisy = notification.isNoisy == true
-        preview = includePreview ? Self.previewText(event) : nil
+        let text = includePreview ? Self.previewText(event) : nil
+        if !isDirect, let text {
+            let sender = notification.senderInfo
+            preview = Self.roomPreview(text, userID: event.senderId(), displayName: sender.displayName,
+                                       ambiguous: sender.isNameAmbiguous)
+        } else {
+            preview = text
+        }
     }
 
     package func body(showPreview: Bool) -> String {
         if showPreview, let preview { return preview }
         return mention ? "You were mentioned" : "New message"
+    }
+
+    package static func roomPreview(_ text: String, userID: String, displayName: String?, ambiguous: Bool) -> String {
+        let name = displayName?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
+        let sender = ambiguous || name.isEmpty ? userID : name
+        let label = sender.count > 48 ? String(sender.prefix(47)) + "…" : sender
+        return "\(label): \(text)"
     }
 
     private static func previewText(_ event: TimelineEvent) -> String? {

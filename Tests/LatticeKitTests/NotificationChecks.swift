@@ -1,6 +1,17 @@
 import Foundation
 import LatticeKit
 
+func checkRoomPreviews() {
+    let id = "@sam:example.org"
+    func preview(_ name: String?, ambiguous: Bool = false) -> String {
+        RoomAlert.roomPreview("Hello", userID: id, displayName: name, ambiguous: ambiguous)
+    }
+    require(preview(" Sam\n  Green ") == "Sam Green: Hello", "room previews keep the sender on one line")
+    require(preview(nil) == id + ": Hello" && preview("  ") == preview(nil) &&
+            preview("Sam", ambiguous: true) == preview(nil), "missing or ambiguous senders use their Matrix ID")
+    require(preview(String(repeating: "a", count: 100)).hasSuffix("…: Hello"), "long sender names leave room for the message")
+}
+
 func checkRoomAlerts(_ account: Account, room: String) async throws {
     let saved = try await account.roomAlerts(room)
     for mode in [RoomAlerts.muted, .mentions, .all, .inherit] {

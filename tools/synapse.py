@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory() as tmp:
         avatar = requests.post(base + "/_matrix/media/v3/upload", data=png,
                                headers={**a, "Content-Type":"image/png"}).json()["content_uri"]
         call("profile/@anna:localhost/avatar_url", {"avatar_url": avatar}, method="PUT")
+        call("profile/@anna:localhost/displayname", {"displayname": "Anna Smith"}, method="PUT")
         room = call("createRoom", dict(name="Private", invite=["@ben:localhost"],
                     initial_state=[dict(type="m.room.encryption", state_key="",
                                         content=dict(algorithm="m.megolm.v1.aes-sha2"))]))["room_id"]

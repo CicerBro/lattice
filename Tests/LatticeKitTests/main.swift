@@ -13,6 +13,7 @@ try checkDeviceAddresses()
 try checkFolders()
 try checkMentions()
 checkFormatting()
+checkRoomPreviews()
 
 let cycle = SpaceGraph([Community("a", "One", ["b"]), Community("b", "Two", ["a", "r"])])
 require(cycle.roots.count == 1 && cycle.rooms(in: "a") == ["r"] && cycle.rooms(in: "b") == ["r"], "Space cycles terminate")
@@ -139,10 +140,10 @@ func verify() async throws {
     }
     require(inbox.contains { $0.id == room && $0.unread > 0 && $0.mentions > 0 }, "encrypted unread and mention counts")
     let notified = await waitForAlert(second) {
-        $0.event == target && $0.room == room && $0.mention &&
-        $0.body(showPreview: true) == text && $0.body(showPreview: false) == "You were mentioned"
+        $0.event == target && $0.room == room && $0.mention && !$0.isDirect && $0.title == "Private" &&
+        $0.body(showPreview: true) == "Anna Smith: " + text && $0.body(showPreview: false) == "You were mentioned"
     }
-    require(notified, "Matrix notification for encrypted mention")
+    require(notified, "encrypted room mention shows the sender only with previews enabled")
     try await checkMembers(a, b, room: room)
     try await draftChecks(a, room: room, target: target)
     require(await b.markAsRead([room], share: false) == 0, "mark room read with a private receipt")
