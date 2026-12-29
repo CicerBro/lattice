@@ -14,6 +14,7 @@ try checkFolders()
 try checkMentions()
 checkFormatting()
 checkRoomPreviews()
+checkPresence()
 
 let cycle = SpaceGraph([Community("a", "One", ["b"]), Community("b", "Two", ["a", "r"])])
 require(cycle.roots.count == 1 && cycle.rooms(in: "a") == ["r"] && cycle.rooms(in: "b") == ["r"], "Space cycles terminate")

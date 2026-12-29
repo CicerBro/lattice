@@ -12,7 +12,19 @@ package struct Person: Identifiable, Equatable, Sendable {
     }
 }
 
-package enum Presence: Sendable { case online, away, offline }
+package enum Presence: Sendable {
+    case online, away, recentlyActive, offline
+
+    // Synapse also returns just {"presence":"offline"} when presence is disabled.
+    // A client using Sliding Sync can have recent activity without publishing Online.
+    package static func offlineReport(lastActiveAgoMs: UInt64?, currentlyActive: Bool?, status: String?) -> Presence? {
+        if currentlyActive == true || (lastActiveAgoMs.map { $0 < 5 * 60 * 1000 } ?? false) {
+            return .recentlyActive
+        }
+        guard lastActiveAgoMs != nil || currentlyActive != nil || status?.isEmpty == false else { return nil }
+        return .offline
+    }
+}
 
 // Preserve only the latest snapshot. Cancelling the consumer tears down the
 // SDK subscription even when the room has no further activity.
@@ -70,10 +82,12 @@ package extension Account {
         return people
     }
 
-    func presence(of user: String) async throws -> Presence {
-        switch try await client.fetchPresence(userId: user).presence {
+    func presence(of user: String) async throws -> Presence? {
+        let info = try await client.fetchPresence(userId: user)
+        return switch info.presence {
         case .online: .online
-        case .offline: .offline
+        case .offline: Presence.offlineReport(lastActiveAgoMs: info.lastActiveAgoMs,
+                                              currentlyActive: info.currentlyActive, status: info.statusMsg)
         case .unavailable: .away
         }
     }

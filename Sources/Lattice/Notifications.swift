@@ -111,12 +111,7 @@ final class LocalAlerts: NSObject, UNUserNotificationCenterDelegate {
 
 extension Chat {
     func badgeCount(for mode: AlertMode) -> UInt64 {
-        guard mode != .off else { return 0 }
-        return rooms.reduce(0) { total, room in
-            // Matrix already applies push rules and includes mentions in the notification count.
-            let count = mode.includesMessages(isDirect: room.isDirect) ? room.unreadNotifications : room.mentions
-            return count > 0 && !mutes.contains(room.id) ? total + count : total
-        }
+        mode == .off ? 0 : activity(for: mode).count
     }
 
     func openAlert(_ room: String, thread: String? = nil) -> Bool {

@@ -19,16 +19,41 @@ private func checkDockBadge() throws {
     chat.rooms = [room, dm, quiet]
     chat.filter = "quiet"
     guard chat.badgeCount(for: .off) == 0, chat.badgeCount(for: .mentions) == 3,
-          chat.badgeCount(for: .directAndMentions) == 5, chat.badgeCount(for: .all) == 8
+          chat.badgeCount(for: .directAndMentions) == 5, chat.badgeCount(for: .all) == 5
     else { print("FAIL Dock notification modes"); exit(1) }
+    let dot = UnreadActivity(hasUnread: true)
+    guard chat.activity(for: quiet, mode: .all) == dot,
+          chat.activity(for: dm, mode: .off) == dot,
+          chat.activity(for: dm, mode: .mentions).count == 1,
+          chat.activity(for: dm, mode: .directAndMentions).count == 3,
+          chat.activity(for: room, mode: .all).count == 2
+    else { print("FAIL unread dots and priority counts"); exit(1) }
+    var silentDM = dm
+    silentDM.mentions = 0
+    silentDM.unreadNotifications = 0
+    guard chat.activity(for: silentDM, mode: .all) == dot else { print("FAIL silent DM"); exit(1) }
+    chat.rooms[1].alerts = .mentions
+    guard chat.badgeCount(for: .all) == 3 else { print("FAIL Matrix mentions only"); exit(1) }
+    chat.rooms[1].alerts = .muted
+    guard chat.badgeCount(for: .all) == 2, chat.activity(for: chat.rooms[1], mode: .all) == UnreadActivity()
+    else { print("FAIL Matrix mute"); exit(1) }
+    chat.rooms[1].alerts = .inherit
+    let people = chat.activity(for: .all) { chat.includes($0, in: .people) }
+    guard people.count == 3 else { print("FAIL People includes DMs regardless of search"); exit(1) }
+    guard chat.activity(for: .all, in: [quiet, room]).count == 2,
+          chat.activity(for: .all, in: [quiet]) == dot
+    else { print("FAIL collapsed folder includes only its current rooms"); exit(1) }
     chat.spaces = [Community("top", "Top", ["sub"]), Community("sub", "Sub", ["room"])]
     try chat.mutes.set(.space("top"), until: .distantFuture)
-    guard chat.badgeCount(for: .all) == 3 else { print("FAIL Dock Space mute"); exit(1) }
+    guard chat.badgeCount(for: .all) == 3, chat.activity(for: room, mode: .all) == UnreadActivity()
+    else { print("FAIL sidebar and Dock Space mute"); exit(1) }
     try chat.mutes.set(.room("dm"), until: .distantFuture)
     guard chat.badgeCount(for: .directAndMentions) == 0 else { print("FAIL Dock DM mute"); exit(1) }
     try chat.mutes.set(.room("dm"), until: nil)
     chat.markAsRead(.room("dm"), share: false)
-    guard chat.badgeCount(for: .all) == 0 else { print("FAIL Dock mark as read"); exit(1) }
+    guard chat.badgeCount(for: .all) == 0, chat.activity(for: chat.rooms[1], mode: .all) == UnreadActivity()
+    else { print("FAIL sidebar and Dock mark as read"); exit(1) }
+    print("PASS unread dots, silent DMs, mentions, Matrix mutes and People totals")
     print("PASS Dock counts follow notification modes, room and Space mutes, and read state")
 }
 
@@ -181,18 +206,26 @@ func checkActivity(_ chat: Chat, table: NSTableView) async {
 
 func checkReconnect(_ chat: Chat) async {
     guard let service = chat.directory, let conversation = chat.active else { exit(87) }
+    guard chat.memberPresence(for: chat.user, reported: .offline) == .online,
+          chat.memberPresence(for: "@other:localhost", reported: nil) == nil,
+          chat.memberPresence(for: "@other:localhost", reported: .away) == .away
+    else { print("FAIL connected member presence"); exit(87) }
     await service.stop()
     for _ in 0..<100 where chat.connection == "Connected" {
         try? await Task.sleep(for: .milliseconds(20))
     }
-    guard chat.connection != "Connected" else { print("FAIL sync did not stop"); exit(88) }
+    guard chat.connection != "Connected", chat.memberPresence(for: chat.user, reported: .online) != .online,
+          chat.memberPresence(for: "@other:localhost", reported: .online) == nil
+    else { print("FAIL sync did not stop or stale member presence"); exit(88) }
     chat.connectivity.resume()
     chat.connectivity.resume()
     for _ in 0..<200 where chat.connection != "Connected" {
         try? await Task.sleep(for: .milliseconds(25))
     }
-    guard chat.connection == "Connected", chat.active === conversation, chat.directory === service else {
+    guard chat.memberPresence(for: chat.user, reported: nil) == .online,
+          chat.active === conversation, chat.directory === service else {
         print("FAIL resume existing sync"); exit(89)
     }
     print("PASS sync resumed after a wake without replacing the open conversation")
+    print("PASS own presence follows sync across disconnect and reconnect")
 }

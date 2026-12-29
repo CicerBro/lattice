@@ -4,6 +4,7 @@ import SwiftUI
 
 struct RoomSwitcher: View {
     let chat: Chat
+    @Environment(Preferences.self) private var preferences
     @ViewState private var query = ""
     @ViewState private var selection: String?
 
@@ -57,8 +58,7 @@ struct RoomSwitcher: View {
                                         Text(room.title).lineLimit(1)
                                         Spacer()
                                         if room.id == current?.id { Image(systemName: "return") }
-                                        if room.mentions > 0 { UnreadBadge(count: room.mentions, mention: true) }
-                                        else if room.unread > 0 { UnreadBadge(count: room.unread) }
+                                        UnreadBadge(activity: chat.activity(for: room, mode: preferences.alerts))
                                     }
                                     .padding(.horizontal, 12).frame(height: 36)
                                     .background(current?.id == room.id ? Ink.selected : .clear,

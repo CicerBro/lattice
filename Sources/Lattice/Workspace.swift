@@ -335,6 +335,7 @@ private struct RoomTabStrip: View {
 
 private struct RoomTab: View {
     let chat: Chat
+    @Environment(Preferences.self) private var preferences
     let room: Channel
     let canClose: Bool
     @ViewState private var hovering = false
@@ -347,6 +348,9 @@ private struct RoomTab: View {
                     Image(systemName: room.channelSymbol)
                     Text(room.title).lineLimit(1)
                     Spacer(minLength: 0)
+                    if !selected {
+                        UnreadBadge(activity: chat.activity(for: room, mode: preferences.alerts), compact: true)
+                    }
                 }
                 .font(.system(size: 14, weight: .medium, design: .rounded))
                 .padding(.leading, 12).frame(height: 32)

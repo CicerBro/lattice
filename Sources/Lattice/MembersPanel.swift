@@ -1,8 +1,26 @@
 import SwiftUI
 import LatticeKit
 
+extension Chat {
+    // This Mac can be connected even when the homeserver doesn't track presence.
+    var localPresence: Presence? {
+        switch connection {
+        case "Connected": .online
+        case "Offline", "Sync stopped": .offline
+        default: nil
+        }
+    }
+
+    func memberPresence(for id: String, reported: Presence?) -> Presence? {
+        guard let account else { return reported }
+        if id == account.credentials.user { return localPresence }
+        return localPresence == .online ? reported : nil
+    }
+}
+
 struct MembersPanel: View {
     let chat: Chat
+    @Environment(\.appearsActive) private var active
     @ViewState private var filter = ""
     @ViewState private var refresh = 0
     @ViewState private var filtered = [Person]()
@@ -64,7 +82,7 @@ struct MembersPanel: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(matches) { person in
-                        MemberRow(person: person, pictures: chat.pictures, refresh: refresh)
+                        MemberRow(person: person, chat: chat, refresh: refresh)
                     }
                 }.padding(.horizontal, 8)
             }.id(ObjectIdentifier(members))
@@ -74,6 +92,13 @@ struct MembersPanel: View {
         .task(id: ObjectIdentifier(members)) {
             filter = ""
             members.load()
+        }
+        .task(id: active && chat.localPresence == .online) {
+            guard active, chat.localPresence == .online else { return }
+            while !Task.isCancelled {
+                refresh += 1
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            }
         }
         .task(id: Search(members: ObjectIdentifier(members), revision: members.revision, text: filter)) {
             guard !filter.isEmpty else { filtered = []; return }
@@ -85,16 +110,17 @@ struct MembersPanel: View {
 
 private struct MemberRow: View {
     let person: Person
-    let pictures: Pictures
+    let chat: Chat
     let refresh: Int
     @ViewState private var presence: Presence?
     @ViewState private var showCard = false
     @ViewState private var hovered = false
 
     private var status: (name: String, color: Color)? {
-        switch presence {
+        switch chat.memberPresence(for: person.id, reported: presence) {
         case .online: ("Online", .green)
         case .away: ("Away", .orange)
+        case .recentlyActive: ("Active recently", Ink.secondary)
         case .offline: ("Offline", Ink.secondary)
         case nil: nil
         }
@@ -103,7 +129,7 @@ private struct MemberRow: View {
     var body: some View {
         Button { showCard = true } label: {
             HStack(spacing: 12) {
-                Avatar(pictures: pictures, url: person.avatar, title: person.name, size: 32)
+                Avatar(pictures: chat.pictures, url: person.avatar, title: person.name, size: 32)
                     .overlay(alignment: .bottomTrailing) {
                         if let status {
                             Circle().fill(status.color).frame(width: 12, height: 12)
@@ -124,13 +150,15 @@ private struct MemberRow: View {
         .buttonStyle(.plain).pointerStyle(.link).help(person.id)
         .onHover { hovered = $0 }
         .popover(isPresented: $showCard, arrowEdge: .leading) {
-            SenderCard(name: person.name, id: person.id, avatar: person.avatar, pictures: pictures)
+            SenderCard(name: person.name, id: person.id, avatar: person.avatar, pictures: chat.pictures)
         }
-        .task(id: refresh) {
-            guard let account = pictures.account else {
+        .task(id: chat.localPresence == .online ? refresh : nil) {
+            guard let account = chat.account else {
                 presence = person.avatar == "theo" ? .away : person.avatar == "mira" ? .offline : .online
                 return
             }
+            guard person.id != account.credentials.user else { return }
+            guard chat.localPresence == .online else { presence = nil; return }
             // Avoid requests for rows the user scrolls past. Some homeservers
             // don't expose presence. Show the Matrix ID in that case.
             do { try await Task.sleep(for: .milliseconds(200)) } catch { return }

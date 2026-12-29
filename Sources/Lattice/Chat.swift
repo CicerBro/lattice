@@ -83,17 +83,16 @@ import LatticeKit
     var recoveryOpen = false
     var hasSavedSession = false
     @ObservationIgnored let connectivity = Connectivity()
-    @ObservationIgnored var previewAlerts = [String: RoomAlerts]()
     var current: Channel? { rooms.first { $0.id == selected } }
     var user: String { account?.credentials.user ?? "@robin:studio.local" }
     var joined: Bool { preview || account != nil }
-    private func includes(_ room: Channel) -> Bool {
-        switch scope {
+    func includes(_ room: Channel, in target: RoomScope? = nil) -> Bool {
+        switch target ?? scope {
         case .home: true
         case .favourites: pinned.contains(room.id)
         case .people: room.isDirect
         case .outside: !room.isDirect && !graph.hasParent(room.id)
-        case .space: space?.members.contains(room.id) == true
+        case .space(let id): graph.space(id)?.members.contains(room.id) == true
         }
     }
 
@@ -295,7 +294,6 @@ import LatticeKit
         selected = nil
         tabIDs = []
         history = [:]
-        previewAlerts = [:]
         lastReceipt = [:]
         uploads.values.forEach { $0.cancel() }
         viewedImage = nil
@@ -538,6 +536,7 @@ import LatticeKit
             case "announcements": rooms[i].unread = 4
             case "development": rooms[i].unread = 12; rooms[i].mentions = 2
             case "music": rooms[i].unread = 3
+            case "mira-direct": rooms[i].unread = 1; rooms[i].unreadNotifications = 1
             default: break
             }
         }

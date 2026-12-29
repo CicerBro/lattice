@@ -84,6 +84,7 @@ private struct RoomProjection {
         channel.unread = info.numUnreadMessages
         channel.unreadNotifications = info.numUnreadNotifications
         channel.mentions = info.numUnreadMentions
+        channel.alerts = RoomAlerts(info.cachedUserDefinedNotificationMode)
         channel.markedUnread = info.isMarkedUnread
         return channel
     }

@@ -42,7 +42,7 @@ struct SpaceRail: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if !chat.invitations.isEmpty {
-                        UnreadBadge(count: UInt64(chat.invitations.count), mention: true)
+                        CountBadge(count: UInt64(chat.invitations.count))
                             .accessibilityLabel("Pending invitations").allowsHitTesting(false)
                     }
                 }
@@ -64,6 +64,10 @@ struct SpaceRail: View {
             .foregroundStyle(active ? Ink.accent : Ink.secondary)
             .frame(width: 60, height: 48)
             .background(active ? Ink.selected : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(alignment: .topTrailing) {
+                let activity = chat.activity(for: preferences.alerts) { chat.includes($0, in: scope) }
+                UnreadBadge(activity: activity, compact: true).padding(4)
+            }
             .contentShape(Rectangle())
         }
         .pointerStyle(.link)
@@ -89,7 +93,8 @@ struct SpaceRail: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                SpaceActivity(members: chat.graph.rooms(in: space.id), rooms: chat.rooms).allowsHitTesting(false)
+                let rooms = chat.graph.rooms(in: space.id)
+                UnreadBadge(activity: chat.activity(for: preferences.alerts) { rooms.contains($0.id) }, outlined: true)
             }
             .folderItem(chat, scope: "spaces", item: space.id, grouped: grouped)
             .indicator(chat.spaceID == space.id)
@@ -126,7 +131,7 @@ struct SpaceRail: View {
             .overlay(alignment: .bottomTrailing) {
                 if !folder.expanded {
                     let rooms = spaces.reduce(into: Set<String>()) { $0.formUnion(chat.graph.rooms(in: $1.id)) }
-                    SpaceActivity(members: rooms, rooms: chat.rooms).allowsHitTesting(false)
+                    UnreadBadge(activity: chat.activity(for: preferences.alerts) { rooms.contains($0.id) }, outlined: true)
                 }
             }
             .folderHeader(chat, folder: folder)

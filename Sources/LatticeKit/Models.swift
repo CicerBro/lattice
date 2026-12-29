@@ -6,6 +6,7 @@ package struct Channel: Identifiable, Equatable, Sendable {
     package var unread: UInt64 = 0
     package var unreadNotifications: UInt64 = 0
     package var mentions: UInt64 = 0
+    package var alerts: RoomAlerts = .inherit
     package var invited = false
     package var isSpace = false
     package var isVoice = false

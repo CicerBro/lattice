@@ -96,6 +96,15 @@ package enum RoomAlerts: String, CaseIterable, Sendable {
     case all = "All messages"
     case mentions = "Mentions and keywords"
     case muted = "Mute"
+
+    init(_ mode: RoomNotificationMode?) {
+        self = switch mode {
+        case nil: .inherit
+        case .allMessages: .all
+        case .mentionsAndKeywordsOnly: .mentions
+        case .mute: .muted
+        }
+    }
 }
 
 package extension Account {
@@ -103,12 +112,7 @@ package extension Account {
 
     func roomAlerts(_ room: String) async throws -> RoomAlerts {
         let settings = await client.getNotificationSettings()
-        return switch try await settings.getUserDefinedRoomNotificationMode(roomId: room) {
-        case nil: .inherit
-        case .allMessages: .all
-        case .mentionsAndKeywordsOnly: .mentions
-        case .mute: .muted
-        }
+        return RoomAlerts(try await settings.getUserDefinedRoomNotificationMode(roomId: room))
     }
 
     func setRoomAlerts(_ mode: RoomAlerts, for room: String) async throws {

@@ -71,6 +71,8 @@ with tempfile.TemporaryDirectory() as tmp:
             call(f"rooms/{parent}/state/m.space.child/{child}", {"via":["localhost"]}, method="PUT")
         for n in range(65):
             call(f"rooms/{history}/send/m.room.message/{n}", dict(msgtype="m.text", body=str(n)), method="PUT")
+        # Ben publishes presence. Anna uses Sliding Sync alone.
+        call("presence/@ben:localhost/status", {"presence": "online"}, b, method="PUT")
         subprocess.run([binary], check=True, timeout=90,
                        env=dict(os.environ, TEST_PASSWORD=password, TEST_ROOM=room, TEST_HISTORY=history, TEST_PARK=park,
                                 TEST_VOICE_SPACE=voice_space))

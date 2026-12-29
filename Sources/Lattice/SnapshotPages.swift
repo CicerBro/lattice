@@ -55,7 +55,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 chat.mute(.space("listening"), until: nil)
                 chat.mute(.room("development"), until: nil)
                 chat.folders = SidebarFolders()
-                surface = snapshotHost(rootView: RoomSwitcher(chat: chat))
+                surface = snapshotHost(rootView: RoomSwitcher(chat: chat).environment(preferences))
                 surface.frame.size = surface.fittingSize
                 content.addSubview(surface)
             }
@@ -202,7 +202,10 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 if page == "sidebar" { preferences[shows: .outside] = false }
                 surface = await settingsWindow(window, open: false)
             }
-            if page == "rooms" { chat.demo() }
+            if page == "rooms" {
+                preferences.alerts = .directAndMentions
+                chat.demo()
+            }
             try? await Task.sleep(for: .milliseconds(480))
             if page == "custom-groups" {
                 guard chat.scope == .favourites, preferences.visibleGroups == [.favourites, .people] else { exit(142) }

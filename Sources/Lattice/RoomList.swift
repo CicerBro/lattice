@@ -14,6 +14,7 @@ extension NSEvent {
 
 struct RoomList: View {
     let chat: Chat
+    @Environment(Preferences.self) private var preferences
     @ViewState private var count = 500
 
     var body: some View {
@@ -83,7 +84,7 @@ struct RoomList: View {
                                 Text(folder.title).lineLimit(1)
                                 Spacer(minLength: 0)
                                 if !folder.expanded {
-                                    SpaceActivity(members: Set(folder.items), rooms: group.items)
+                                    UnreadBadge(activity: chat.activity(for: preferences.alerts, in: group.items))
                                 }
                             }
                             .padding(.horizontal, 8).frame(height: 32)
@@ -114,7 +115,8 @@ struct RoomList: View {
 
     private func button(_ room: Channel) -> some View {
         RoomButton(pictures: chat.pictures, room: room, selected: room.id == chat.selected,
-                   pinned: chat.pinned.contains(room.id), muted: chat.mutes.contains(room.id)) {
+                   pinned: chat.pinned.contains(room.id), muted: chat.isMuted(room),
+                   activity: chat.activity(for: room, mode: preferences.alerts)) {
             chat.select(room.id, inNewTab: NSEvent.opensRoomInNewTab)
         }
     }
@@ -125,6 +127,7 @@ private struct RoomButton: View {
     let pictures: Pictures
     let room: Channel
     let selected, pinned, muted: Bool
+    let activity: UnreadActivity
     let action: () -> Void
     @ViewState private var hover = false
     var body: some View {
@@ -144,11 +147,10 @@ private struct RoomButton: View {
                 Text(room.title).lineLimit(1)
                 Spacer(minLength: 0)
                 if pinned { Image(systemName: "star.fill").font(.caption).foregroundStyle(Ink.accent) }
-                if room.mentions > 0 { UnreadBadge(count: room.mentions, mention: true) }
-                else if room.unread > 0 { UnreadBadge(count: room.unread) }
+                UnreadBadge(activity: activity)
             }
-            .font(.system(size: 16, weight: room.hasUnread ? .semibold : selected ? .medium : .regular, design: .rounded))
-            .foregroundStyle(selected || hover || room.hasUnread ? Color.primary : Ink.inactiveRoom)
+            .font(.system(size: 16, weight: activity.hasUnread ? .semibold : selected ? .medium : .regular, design: .rounded))
+            .foregroundStyle(selected || hover || activity.hasUnread ? Color.primary : Ink.inactiveRoom)
             .padding(.horizontal, 8).frame(height: 32)
             .background(selected ? Ink.selected : hover ? Ink.box : .clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())

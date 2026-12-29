@@ -97,7 +97,7 @@ struct RoomDetails: View {
                 let loaded = try await account.roomAlerts(room.id)
                 guard !Task.isCancelled, chat.account === account else { return }
                 alerts = loaded
-            } else { alerts = chat.previewAlerts[room.id] ?? .inherit }
+            } else { alerts = room.alerts }
             originalAlerts = alerts
         } catch { if !Task.isCancelled { loadFailed = true } }
     }
@@ -114,6 +114,9 @@ struct RoomDetails: View {
                     case .save:
                         if changedAlerts {
                             try await account.setRoomAlerts(alerts, for: room.id)
+                            if chat.account === account, let i = chat.rooms.firstIndex(where: { $0.id == room.id }) {
+                                chat.rooms[i].alerts = alerts
+                            }
                             originalAlerts = alerts
                         }
                         if name != room.title || topic != room.topic {
@@ -132,7 +135,7 @@ struct RoomDetails: View {
                         chat.rooms.remove(at: i)
                         chat.ensureSelection()
                     } else {
-                        if changedAlerts { chat.previewAlerts[room.id] = alerts }
+                        if changedAlerts { chat.rooms[i].alerts = alerts }
                         if name != room.title || topic != room.topic {
                             chat.rooms[i].title = name
                             chat.rooms[i].topic = topic
