@@ -3,8 +3,8 @@ import MatrixRustSDK
 
 // Keep SDK indices intact, including slots for virtual items and hidden state.
 private extension TimelineDiff {
-    func edit(user: String) -> Edit<Post?> {
-        let project = { (item: TimelineItem) in projectPost(item, user: user) }
+    func edit(user: String) -> Edit<TimelineSlot> {
+        let project = { (item: TimelineItem) in projectSlot(item, user: user) }
         return switch self {
         case .append(let values): .append(values.map(project))
         case .reset(let values): .replace(values.map(project))
@@ -90,13 +90,22 @@ private struct RoomProjection {
     }
 }
 
-private func projectPost(_ item: TimelineItem, user: String) -> Post? {
+private func projectSlot(_ item: TimelineItem, user: String) -> TimelineSlot {
     if case .readMarker = item.asVirtual() {
         var marker = Post(item.uniqueId().id, "", "", "", .distantPast)
         marker.readMarker = true
-        return marker
+        return TimelineSlot(marker)
     }
-    guard let event = item.asEvent(), case let .msgLike(content) = event.content else { return nil }
+    guard let event = item.asEvent() else { return TimelineSlot(nil) }
+    let receipts = event.readReceipts.compactMap { id, receipt -> MessageReader? in
+        guard id != user else { return nil }
+        return MessageReader(id, date: receipt.timestamp.map { Date(timeIntervalSince1970: Double($0) / 1000) })
+    }
+    return TimelineSlot(projectPost(item, event: event, user: user), receipts: receipts)
+}
+
+private func projectPost(_ item: TimelineItem, event: EventTimelineItem, user: String) -> Post? {
+    guard case let .msgLike(content) = event.content else { return nil }
     let body: String
     var missing: String?
     switch content.kind {
@@ -147,15 +156,6 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
     post.threadCount = Int(clamping: content.threadSummary?.numReplies() ?? 0)
     if case .eventId(let id) = event.eventOrTransactionId,
        case .message = content.kind { post.receiptID = id }
-    if post.receiptID != nil {
-        post.readers = event.readReceipts.compactMap { id, receipt -> MessageReader? in
-            guard id != user, id != event.sender else { return nil }
-            return MessageReader(id, date: receipt.timestamp.map { Date(timeIntervalSince1970: Double($0) / 1000) })
-        }.sorted {
-            if $0.date == $1.date { return $0.id < $1.id }
-            return ($0.date ?? .distantPast) > ($1.date ?? .distantPast)
-        }
-    }
     if case .ready(_, _, let url, _, _) = event.senderProfile { post.avatar = url }
     if case .message(let message) = content.kind {
         if case .text = message.msgType { post.editable = event.isOwn && event.isEditable }
@@ -188,9 +188,9 @@ private func projectPost(_ item: TimelineItem, user: String) -> Post? {
 }
 
 private final class Events: TimelineListener {
-    let sink: AsyncStream<[Edit<Post?>]>.Continuation
+    let sink: AsyncStream<[Edit<TimelineSlot>]>.Continuation
     let user: String
-    init(_ sink: AsyncStream<[Edit<Post?>]>.Continuation, user: String) {
+    init(_ sink: AsyncStream<[Edit<TimelineSlot>]>.Continuation, user: String) {
         self.sink = sink
         self.user = user
     }
@@ -202,7 +202,7 @@ package final class Conversation: Sendable {
     package let threadRoot: String?
     package let initiallyAtStart: Bool
     package let encrypted: Bool
-    package let updates: AsyncStream<[Edit<Post?>]>
+    package let updates: AsyncStream<[Edit<TimelineSlot>]>
     private let handle: TaskHandle
 
     fileprivate init(_ room: Room, user: String, threadRoot: String?) async throws {
@@ -215,7 +215,7 @@ package final class Conversation: Sendable {
         // A newly focused thread can start empty, even when the root is cached
         // on the main timeline. Fetch the first page before enabling replies.
         initiallyAtStart = threadRoot == nil ? false : try await timeline.paginateBackwards(numEvents: 40)
-        let (stream, sink) = AsyncStream<[Edit<Post?>]>.makeStream()
+        let (stream, sink) = AsyncStream<[Edit<TimelineSlot>]>.makeStream()
         updates = stream
         handle = await timeline.addListener(listener: Events(sink, user: user))
     }

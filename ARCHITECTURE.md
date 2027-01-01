@@ -20,7 +20,7 @@ ReadingPosition checks window focus, visibility, the bottom row and a 650 ms dwe
 
 Explicit sidebar read actions use Matrix room receipts and clear manual unread flags without switching timelines. NotificationMutes stores deadlines in the account directory and recomputes affected rooms when Space membership changes. LocalAlerts waits for the first Space snapshot before filtering incoming alerts. These local mutes leave account-wide Matrix push rules unchanged.
 
-Each message carries the other readers’ Matrix IDs and optional receipt timestamps, excluding the sender and the current user. Visible receipts share the room roster and avatar cache. The popover lists the readers for that event, newest receipt first.
+TimelineSlot keeps each SDK event’s receipt positions, including those on hidden events, and excludes the current user. After each batch, visiblePosts places each reader once on the latest message at or before that position from a different sender. Only receipts on that message retain their timestamps. Visible receipts share the room roster and avatar cache.
 
 AppKit reuses the table, message cells and text editor. Pictures coalesces requests by source and uses NSCache with a 32 MiB cost target and 512 entries per session. Views keep their displayed images. These limits exclude in-flight transfers and SDK storage.
 

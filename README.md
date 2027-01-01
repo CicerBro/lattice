@@ -29,7 +29,7 @@ Choose **Lattice → Check for Updates** to check GitHub Releases. Automatic che
 - **Find unread messages.** A gray dot marks unread conversations. Red badges count DMs and mentions allowed by Matrix and **Settings → Activity → Notify me**. Muted rooms and Spaces show neither. Choose **Off** to keep only gray dots.
 - **Check the Dock.** The badge totals those DMs and mentions, counting each message once. Even with **All allowed messages** selected, ordinary room messages only get a gray dot. Turn off badges for Lattice in macOS Notification settings to hide the Dock count while keeping alerts.
 - **Choose what alerts reveal.** Turn on **Show message previews** in Settings → Activity to include message text or attachment captions. Room previews start with the sender’s name, or their Matrix ID if the name is missing or ambiguous. Previews may appear on the Lock Screen. Turn the switch off to keep future alerts generic.
-- **See who’s read a message.** Click the small avatars on the right of a message to see who read it and when. Matrix shows each reader’s latest shared position. You can choose whether to share yours in Settings → Activity.
+- **See who’s read a message.** Each reader’s avatar appears once, beside the latest message from someone else that their Matrix receipt covers. Click the avatars to see names and any receipt times for that message. Choose whether to share your own receipts in Settings → Activity.
 - **Manage interruptions.** Right-click a room or Space to mark it as read or mute notifications on this Mac for 15, 30, or 60 minutes, one day, or forever. Right-click again to unmute. Space actions include rooms in nested Spaces.
 
 ## Devices and encrypted history

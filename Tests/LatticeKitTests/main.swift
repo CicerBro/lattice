@@ -15,6 +15,7 @@ try checkMentions()
 checkFormatting()
 checkRoomPreviews()
 checkPresence()
+checkReadReceipts()
 
 let cycle = SpaceGraph([Community("a", "One", ["b"]), Community("b", "Two", ["a", "r"])])
 require(cycle.roots.count == 1 && cycle.rooms(in: "a") == ["r"] && cycle.rooms(in: "b") == ["r"], "Space cycles terminate")
@@ -102,10 +103,10 @@ func verify() async throws {
     try await first.subscribe(history)
     try await checkDiscovery(a)
     let archive = try await a.open(history)
-    var posts = [Post?]()
+    var posts = [TimelineSlot]()
     for await edits in archive.updates {
         posts.apply(edits)
-        if posts.compactMap({$0}).last?.text == "64" { break }
+        if posts.visiblePosts.last?.text == "64" { break }
     }
     let before = posts.count
     _ = try await archive.older()
@@ -123,13 +124,13 @@ func verify() async throws {
     require(writer.encrypted && reader.encrypted, "encrypted room")
     let text = UUID().uuidString
     try await writer.send(text, mentioning: [b.credentials.user])
-    var messages = [Post?]()
+    var messages = [TimelineSlot]()
     for await edits in reader.updates {
         messages.apply(edits)
-        if messages.contains(where: { $0?.text == text && $0?.sender == creds.user }) { break }
+        if messages.visiblePosts.contains(where: { $0.text == text && $0.sender == creds.user }) { break }
     }
-    require(messages.contains(where: { $0?.text == text }), "decrypted on second account")
-    guard let target = messages.compactMap({ $0 }).first(where: { $0.text == text })?.eventID else {
+    require(messages.visiblePosts.contains(where: { $0.text == text }), "decrypted on second account")
+    guard let target = messages.visiblePosts.first(where: { $0.text == text })?.eventID else {
         throw Problem.noRoom
     }
     for await change in second.updates {
@@ -157,29 +158,32 @@ func verify() async throws {
     require(inbox.contains { $0.id == room && !$0.hasUnread }, "private receipt clears unread, notifications and mentions")
     let reply = UUID().uuidString
     try await reader.send("**\(reply)**", replyingTo: target)
-    var echoed = [Post?]()
+    var echoed = [TimelineSlot]()
     for await edits in writer.updates {
         echoed.apply(edits)
-        if let answer = echoed.compactMap({ $0 }).first(where: { $0.text.contains(reply) }) {
+        if let answer = echoed.visiblePosts.first(where: { $0.text.contains(reply) }) {
             require(answer.quote?.eventID == target, "encrypted reply references the original event")
             require(answer.formatting?.runs.contains { $0.style.contains(.stronglyEmphasized) && $0.text.contains(reply) } == true,
                     "encrypted Markdown rendered from Matrix HTML")
             break
         }
     }
-    guard let original = echoed.compactMap({ $0 }).first(where: { $0.text.contains(reply) }),
+    guard let original = echoed.visiblePosts.first(where: { $0.text.contains(reply) }),
           let replyID = original.eventID else { throw Problem.noRoom }
+    let recipients = echoed.visiblePosts.first { $0.eventID == target }?.readers
+    require(recipients == [MessageReader(b.credentials.user, date: nil)] && original.readers.isEmpty,
+            "remote reply advances the reader to our preceding message without an inferred time")
     let revised = UUID().uuidString
     try await reader.editMessage(replyID, text: revised)
     for await edits in writer.updates {
         echoed.apply(edits)
-        if echoed.contains(where: { $0?.eventID == replyID && $0?.edited == true && $0?.text.contains(revised) == true }) { break }
+        if echoed.visiblePosts.contains(where: { $0.eventID == replyID && $0.edited && $0.text.contains(revised) }) { break }
     }
     print("PASS remote encrypted edit")
     try await reader.removeMessage(replyID)
     for await edits in writer.updates {
         echoed.apply(edits)
-        if echoed.contains(where: { $0?.id == original.id && $0?.text == "Message removed" }) { break }
+        if echoed.visiblePosts.contains(where: { $0.id == original.id && $0.text == "Message removed" }) { break }
     }
     print("PASS remote redaction")
     for adding in [true, false] {
@@ -187,7 +191,7 @@ func verify() async throws {
         try await reader.react(target, key: "🎯")
         for await edits in writer.updates {
             echoed.apply(edits)
-            guard let post = echoed.compactMap({ $0 }).first(where: { $0.eventID == target }) else { continue }
+            guard let post = echoed.visiblePosts.first(where: { $0.eventID == target }) else { continue }
             let reaction = post.reactions.first { $0.key == "🎯" }
             if (reaction != nil) == adding {
                 if let reaction {
@@ -208,7 +212,7 @@ func verify() async throws {
         try await writer.upload(url, caption: "Look here", replyingTo: target)
         for await edits in reader.updates {
             messages.apply(edits)
-            guard let post = messages.compactMap({ $0 }).first(where: { $0.attachment?.name == name }),
+            guard let post = messages.visiblePosts.first(where: { $0.attachment?.name == name }),
                   let media = post.attachment else { continue }
             require(post.text.contains("Look here") && post.quote?.eventID == target, "attachment caption and reply")
             if name == "sample.aiff" {
@@ -227,13 +231,13 @@ func verify() async throws {
             break
         }
     }
-    guard let last = messages.compactMap({ $0?.receiptID }).last else { throw Problem.noRoom }
+    guard let last = messages.visiblePosts.compactMap(\.receiptID).last else { throw Problem.noRoom }
     try await reader.read(through: last, share: true)
     for await edits in writer.updates {
         echoed.apply(edits)
-        if echoed.contains(where: { $0?.receiptID == last && $0?.readers.first?.id == b.credentials.user }) { break }
+        if echoed.visiblePosts.contains(where: { $0.receiptID == last && $0.readers.first?.id == b.credentials.user }) { break }
     }
-    let readers = echoed.compactMap { $0 }.first { $0.receiptID == last }?.readers ?? []
+    let readers = echoed.visiblePosts.first { $0.receiptID == last }?.readers ?? []
     require(readers.map(\.id) == [b.credentials.user] && readers.first?.date != nil, "remote reader and receipt time")
     try await checkThreads(a, b, room: room, rootID: target)
     let security = await b.security()
@@ -268,22 +272,22 @@ func verify() async throws {
     } catch { print("PASS wrong recovery key rejected") }
     try await recoverySync.subscribe(room)
     let restoredTimeline = try await recovering.open(room)
-    var restoredPosts = [Post?]()
+    var restoredPosts = [TimelineSlot]()
     _ = try await restoredTimeline.older()
     for await batch in restoredTimeline.updates {
         restoredPosts.apply(batch)
-        if restoredPosts.contains(where: { $0?.needsKeys == true }) { break }
+        if restoredPosts.visiblePosts.contains(where: \.needsKeys) { break }
     }
-    require(!restoredPosts.contains { $0?.text == text }, "password login alone lacks old keys")
+    require(!restoredPosts.visiblePosts.contains { $0.text == text }, "password login alone lacks old keys")
     try await recovering.recover(recoveryKey)
     let recovered = await recovering.security()
     require(recovered.trust == .verified && recovered.recovery == .enabled, "recovered keys and trust")
-    restoredTimeline.retryDecryption(restoredPosts.compactMap { $0 })
+    restoredTimeline.retryDecryption(restoredPosts.visiblePosts)
     for await batch in restoredTimeline.updates {
         restoredPosts.apply(batch)
-        if restoredPosts.contains(where: { $0?.text == text }) { break }
+        if restoredPosts.visiblePosts.contains(where: { $0.text == text }) { break }
     }
-    require(restoredPosts.contains { $0?.text == text }, "new device reads pre-recovery encrypted history")
+    require(restoredPosts.visiblePosts.contains { $0.text == text }, "new device reads pre-recovery encrypted history")
     await recoverySync.stop()
     try await recovering.logout()
     let candidate = try await Account.login(server, username: "ben", password: password, root: root)

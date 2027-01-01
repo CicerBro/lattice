@@ -5,10 +5,10 @@ private func waitForThread(_ conversation: Conversation,
                            until matches: @escaping @Sendable ([Post]) -> Bool) async -> Bool {
     await withTaskGroup(of: Bool.self) { tasks in
         tasks.addTask {
-            var slots = [Post?]()
+            var slots = [TimelineSlot]()
             for await edits in conversation.updates {
                 slots.apply(edits)
-                if matches(slots.compactMap { $0 }) { return true }
+                if matches(slots.visiblePosts) { return true }
             }
             return false
         }

@@ -430,12 +430,12 @@ import LatticeKit
             guard !Task.isCancelled, generation == ticket else { return }
             active = timeline
             historyEnd = timeline.initiallyAtStart
-            var slots = [Post?]()
+            var slots = [TimelineSlot]()
             var initial = true
             for await batch in timeline.updates {
                 guard !Task.isCancelled, generation == ticket else { return }
                 slots.apply(batch)
-                var rows = slots.compactMap { $0 }
+                var rows = slots.visiblePosts
                 if rows.contains(where: { $0.quote?.sender == "" }) {
                     var originals = [String: Quote]()
                     for row in rows {

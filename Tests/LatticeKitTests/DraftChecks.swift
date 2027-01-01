@@ -31,11 +31,11 @@ func queueChecks(_ account: Account, room: String) async throws {
     let retry = UUID().uuidString
     try await conversation.send(discard)
     try await conversation.send(retry)
-    var posts = [Post?]()
+    var posts = [TimelineSlot]()
     var removed = false
     for await batch in conversation.updates {
         posts.apply(batch)
-        let visible = posts.compactMap { $0 }
+        let visible = posts.visiblePosts
         if !removed, let transaction = visible.first(where: { $0.text == discard })?.pendingTransactionID {
             removed = try await conversation.discardSend(transaction: transaction)
             require(removed, "discard pending send by transaction ID")
@@ -56,11 +56,11 @@ private func checkParkedSend(_ account: Account, room: String) async throws {
     let timeline = try await account.open(room)
     let text = String(repeating: "a", count: 70_000)
     try await timeline.send(text)
-    var posts = [Post?]()
+    var posts = [TimelineSlot]()
     var retried: String?
     for await batch in timeline.updates {
         posts.apply(batch)
-        guard let item = posts.compactMap({ $0 }).first(where: { $0.text == text }),
+        guard let item = posts.visiblePosts.first(where: { $0.text == text }),
               let transaction = item.failedTransactionID else { continue }
         require(item.failureIsRecoverable == false, "server rejection parks a failed send")
         if let retried {
