@@ -49,7 +49,7 @@ enum Sample {
                       lines[i].0, lines[i].1)
             }
             var post = Post(id, pair.0 == "Robin" ? "@robin:studio.local" : pair.0.lowercased(), pair.0, pair.1,
-                        Date().addingTimeInterval(Double(index - lines.count) * 120), eventID: id, quote: quote)
+                        Date().addingTimeInterval(Double(index - lines.count) * 90), eventID: id, quote: quote)
             if room.id == "general" && index == 6 {
                 let photo = URL(filePath: "/System/Library/Desktop Pictures/Sonoma.heic")
                 if FileManager.default.fileExists(atPath: photo.path) { post.attachment = Attachment(local: photo) }

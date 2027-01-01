@@ -245,6 +245,9 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 else { print("FAIL read receipt popover"); exit(131) }
                 capture(view, at: "\(dir)/readers-\(dark ? "dark" : "light").png")
                 card.close()
+                await checkGroupedMessages(chat, table: table) { stage in
+                    capture(content, at: "\(dir)/grouped-\(stage)-\(dark ? "dark" : "light").png")
+                }
             }
             if ["devices", "edit", "switcher", "emoji", "threads", "channels", "comparison", "details", "hub", "invites", "discover", "spaces", "no-spaces"].contains(page) { surface.removeFromSuperview() }
             if page == "tabs" {

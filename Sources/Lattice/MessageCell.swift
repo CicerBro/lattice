@@ -51,6 +51,11 @@ final class MessageCell: NSView {
     var hovering = false
     var offset: CGFloat { excerpt.isHidden ? 0 : 24 }
 
+    static func bodyTop(compact: Bool, quoted: Bool) -> CGFloat {
+        if compact { return quoted ? 39 : 0 }
+        return quoted ? 63 : 39
+    }
+
     @objc func replyNow() { if canReply { onAction?(.reply) } }
 
     override func mouseEntered(with event: NSEvent) {
@@ -198,16 +203,22 @@ final class MessageCell: NSView {
         compact = grouped
         avatar.isHidden = grouped
         author.isHidden = grouped
-        time.isHidden = grouped
+        let failed = message.failedTransactionID != nil
+        time.textColor = failed ? .systemRed : .secondaryLabelColor
+        time.alignment = grouped ? .center : .left
+        time.toolTip = grouped ? message.status : nil
         MessageText.configure(body, with: message)
-        if !grouped {
+        if grouped {
+            time.stringValue = failed ? "Failed" : message.status ?? (message.edited ? "Edited" : "")
+            time.isHidden = marker || time.stringValue.isEmpty
+        } else {
             let tint = senderTint(message.sender)
             avatar.layer?.backgroundColor = tint.withAlphaComponent(0.19).cgColor
             initials.textColor = tint
             initials.stringValue = message.name.filter { $0 != "@" }.prefix(1).uppercased()
             author.configure(name: message.name, sender: message.sender, avatar: message.avatar,
                              pictures: pictures, tint: tint)
-            time.textColor = message.failedTransactionID == nil ? .secondaryLabelColor : .systemRed
+            time.isHidden = false
             time.stringValue = message.date.formatted(date: Calendar.current.isDateInToday(message.date) ? .omitted : .abbreviated,
                                                        time: .shortened) + (message.status.map { "  ·  " + $0 } ?? "")
             if message.edited { time.stringValue += "  ·  Edited" }
@@ -257,8 +268,13 @@ final class MessageCell: NSView {
     override func layout() {
         super.layout()
         let x: CGFloat = 70
-        more.frame = NSRect(x: bounds.width - 112, y: compact ? 0 : 12, width: 28, height: 24)
-        reactButton.frame = NSRect(x: bounds.width - 80, y: compact ? 0 : 12, width: 28, height: 24)
+        let top = Self.bodyTop(compact: compact, quoted: !excerpt.isHidden)
+        let receiptWidth = ReadReceipts.width(for: post?.readers.count ?? 0)
+        let actionEdge = bounds.width - (compact ? receiptWidth : 0)
+        let actionY = compact ? top : 12
+        more.frame = NSRect(x: actionEdge - 112, y: actionY, width: 28, height: 24)
+        reactButton.frame = NSRect(x: actionEdge - 80, y: actionY, width: 28, height: 24)
+        replyButton.frame = NSRect(x: actionEdge - 48, y: actionY, width: 28, height: 24)
         let bottom = bounds.height - (footer?.isHidden == false ? 28 : 0)
         footer?.frame = NSRect(x: 72, y: bottom - 4, width: min(212, max(80, bounds.width - 92)), height: 24)
         if discard?.isHidden == false {
@@ -272,7 +288,6 @@ final class MessageCell: NSView {
         }
         media.layoutMedia(bottom: bottom - (reactions.isHidden ? 8 : 40), available: max(80, bounds.width - 100))
         reactions.frame = NSRect(x: 72, y: bottom - 32, width: max(80, bounds.width - 100), height: 24)
-        replyButton.frame = NSRect(x: bounds.width - 48, y: compact ? 0 : 12, width: 28, height: 24)
         let quoteWidth = min(bounds.width * 0.35, ceil(quotedAuthor.attributedTitle.size().width) + 2)
         quotedAuthor.frame = NSRect(x: 92, y: 15, width: quoteWidth, height: 20)
         excerpt.frame = NSRect(x: 96 + quoteWidth, y: 15, width: max(80, bounds.width - quoteWidth - 180), height: 20)
@@ -282,9 +297,9 @@ final class MessageCell: NSView {
         initials.frame = NSRect(x: 0, y: 9, width: 40, height: 24)
         let width = min(max(60, bounds.width - 320), ceil(author.attributedTitle.size().width) + 2)
         author.frame = NSRect(x: x + 2, y: 15 + offset, width: width, height: 24)
-        time.frame = NSRect(x: x + width + 8, y: 20 + offset, width: max(0, bounds.width - x - width - 18), height: 20)
-        let top: CGFloat = compact ? 0 : 39 + offset
-        let receiptWidth = ReadReceipts.width(for: post?.readers.count ?? 0)
+        time.frame = compact
+            ? NSRect(x: 4, y: top + 2, width: 64, height: 20)
+            : NSRect(x: x + width + 8, y: 20 + offset, width: max(0, bounds.width - x - width - 18), height: 20)
         body.frame = NSRect(x: x, y: top, width: max(80, bounds.width - 92 - receiptWidth),
                             height: max(20, bottom - top - mediaHeight - (reactions.isHidden ? 0 : 32)))
         receipts?.frame = NSRect(x: bounds.width - 16 - receiptWidth, y: max(top, body.frame.maxY - 32),

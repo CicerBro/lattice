@@ -170,9 +170,11 @@ struct MessageList: NSViewRepresentable {
         func numberOfRows(in tableView: NSTableView) -> Int { posts.count + 1 }
 
         func grouped(_ i: Int) -> Bool {
-            guard i > 0, !posts[i].edited, posts[i].readers.isEmpty, posts[i].quote == nil, !posts[i].readMarker, posts[i].sender == posts[i-1].sender,
-                  posts[i].status == nil, posts[i-1].status == nil else { return false }
-            return abs(posts[i].date.timeIntervalSince(posts[i-1].date)) < 300
+            guard i > 0 else { return false }
+            let previous = posts[i - 1], current = posts[i]
+            // Delivery updates, edits and receipts must not add or remove a header.
+            return !previous.readMarker && !current.readMarker && previous.sender == current.sender
+                && abs(current.date.timeIntervalSince(previous.date)) < 120
         }
 
         func tableViewColumnDidResize(_ notification: Notification) {
@@ -200,7 +202,8 @@ struct MessageList: NSViewRepresentable {
                     textHeights[post.id] = (post.text, post.formatting, width, height)
                 }
             }
-            return height + (grouped(row-1) ? 5 : posts[row-1].quote == nil ? 50 : 74)
+            let compact = grouped(row - 1)
+            return height + MessageCell.bodyTop(compact: compact, quoted: post.quote != nil) + (compact ? 5 : 11)
                 + (posts[row-1].attachment?.rowHeight ?? 0)
                 + (posts[row-1].reactions.isEmpty ? 0 : 32)
                 + (MessageCell.hasFooter(post, insideThread: navigation.insideThread) ? 28 : 0)

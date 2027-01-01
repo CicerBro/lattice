@@ -1,22 +1,72 @@
 import AppKit
 import LatticeKit
 
+/// Exercise the table's append and confirmation paths with a local echo.
+func checkGroupedMessages(_ chat: Chat, table: NSTableView, snapshot: (String) -> Void) async {
+    guard chat.preview, let first = chat.posts.last, first.sender == chat.user else { exit(145) }
+    let original = chat.posts
+    defer { chat.posts = original }
+    let row = original.count + 1
+    let text = "I'll bring the biscuits."
+    let pending = Post("local", first.sender, first.name, text, first.date + 10, status: "Sending…")
+    let sent = Post("remote", first.sender, first.name, text, first.date + 11, eventID: "remote")
+    let driver = MessageList.Driver()
+    driver.posts = [first, pending, sent, Post("later", first.sender, first.name, "Later", sent.date + 120),
+                    Post("other", "Mira", "Mira", "Hi", sent.date + 121)]
+    guard !driver.grouped(0), driver.grouped(1), driver.grouped(2), !driver.grouped(3), !driver.grouped(4)
+    else { print("FAIL consecutive sends, time gap or sender change"); exit(145) }
+
+    func compactCell() async -> MessageCell {
+        try? await Task.sleep(for: .milliseconds(200))
+        table.layoutSubtreeIfNeeded()
+        guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? MessageCell,
+              cell.avatar.isHidden, cell.author.isHidden, cell.post == chat.posts.last
+        else { print("FAIL repeated sender header"); exit(145) }
+        return cell
+    }
+
+    chat.posts.append(pending)
+    let sending = await compactCell()
+    let height = table.rect(ofRow: row).height
+    let y = sending.body.convert(NSPoint.zero, to: nil).y
+    guard !sending.time.isHidden, sending.time.stringValue == pending.status else { exit(145) }
+    snapshot("sending")
+    chat.posts[row - 1] = sent
+    let confirmed = await compactCell()
+    guard confirmed.time.isHidden, table.rect(ofRow: row).height == height,
+          confirmed.body.convert(NSPoint.zero, to: nil).y == y
+    else { print("FAIL confirmation moved the message"); exit(145) }
+    snapshot("sent")
+    chat.posts[row - 1].edited = true
+    chat.posts[row - 1].readers = first.readers
+    chat.posts[row - 2].readers = []
+    let edited = await compactCell()
+    guard edited.time.stringValue == "Edited", let receipts = edited.receipts,
+          edited.replyButton.frame.maxX < receipts.frame.minX, table.rect(ofRow: row).height == height
+    else { print("FAIL compact edit or receipt"); exit(145) }
+    chat.posts[row - 1].quote = first.reference
+    let reply = await compactCell()
+    guard !reply.excerpt.isHidden, reply.excerpt.frame.maxY <= reply.body.frame.minY else { exit(145) }
+    snapshot("reply")
+    print("PASS grouped messages stay compact through sending, confirmation, edits, receipts and quotes")
+}
+
 /// Runs in the disposable preview after paging #general.
 func checkTimeline(_ chat: Chat, table: NSTableView) async {
     guard chat.preview, chat.selected == "general", let driver = table.delegate as? MessageList.Driver else { exit(81) }
-    func firstVisible() -> String? {
+    func firstVisible() -> (id: String, offset: CGFloat)? {
         let row = table.rows(in: table.visibleRect).location
-        return row > 0 && row <= chat.posts.count ? chat.posts[row - 1].id : nil
+        guard row > 0, row <= chat.posts.count else { return nil }
+        return (chat.posts[row - 1].id, table.visibleRect.minY - table.rect(ofRow: row).minY)
     }
     let anchor = firstVisible()
-    let y = table.visibleRect.minY
     chat.select("music")
     try? await Task.sleep(for: .milliseconds(200))
     chat.select("general")
     try? await Task.sleep(for: .milliseconds(300))
-    // AppKit can round each clip origin by a backing pixel during the two resizes.
-    guard let anchor, anchor == firstVisible(), abs(table.visibleRect.minY - y) <= 1 else {
-        print("FAIL room scroll position", y, table.visibleRect.minY)
+    // Measure where the same row appears in the viewport, independent of offscreen row estimates.
+    guard let anchor, let restored = firstVisible(), anchor.id == restored.id, abs(anchor.offset - restored.offset) <= 1 else {
+        print("FAIL room scroll position", anchor?.offset as Any, firstVisible()?.offset as Any)
         exit(82)
     }
     print("PASS room switch restores the visible event and offset")
