@@ -170,11 +170,9 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 chat.files["general"] = draft
             }
             if page == "viewer" {
-                let photo = URL(filePath: "/System/Library/Desktop Pictures/Sonoma.heic")
-                let viewer = ImageViewer(chat: chat, file: Attachment(local: photo))
-                surface = snapshotHost(rootView: viewer.frame(width: 800, height: 520))
-                surface.frame.size = surface.fittingSize
-                content.addSubview(surface)
+                await checkViewer(chat, window: window, content: content, dir: dir, dark: dark, portrait: false)
+                await checkViewer(chat, window: window, content: content, dir: dir, dark: dark, portrait: true)
+                continue
             }
             if page == "comparison" {
                 let sample = VerificationPanel(model: chat.verification,
@@ -248,7 +246,7 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
                 capture(view, at: "\(dir)/readers-\(dark ? "dark" : "light").png")
                 card.close()
             }
-            if ["devices", "edit", "switcher", "emoji", "threads", "channels", "viewer", "comparison", "details", "hub", "invites", "discover", "spaces", "no-spaces"].contains(page) { surface.removeFromSuperview() }
+            if ["devices", "edit", "switcher", "emoji", "threads", "channels", "comparison", "details", "hub", "invites", "discover", "spaces", "no-spaces"].contains(page) { surface.removeFromSuperview() }
             if page == "tabs" {
                 chat.select("mira-direct")
                 for id in chat.tabIDs where !previousTabs.contains(id) { chat.closeTab(id) }
@@ -268,4 +266,47 @@ func snapshotPages(_ chat: Chat, _ preferences: Preferences, dir: String, window
             }
         }
     }
+}
+
+private func checkViewer(_ chat: Chat, window: NSWindow, content: NSView, dir: String, dark: Bool, portrait: Bool) async {
+    // Click the actual attachment to catch a sheet stuck at its loading size.
+    let file = URL(filePath: dir).appending(path: portrait ? "Sidebar.png" : "Conversation.png")
+    let strip = portrait ? content.bounds.divided(atDistance: content.bounds.height / 3, from: .minXEdge).slice
+                         : content.bounds.divided(atDistance: content.bounds.width / 4, from: .maxYEdge).slice
+    guard let bitmap = content.bitmapImageRepForCachingDisplay(in: strip) else { exit(4) }
+    content.cacheDisplay(in: strip, to: bitmap)
+    guard let data = bitmap.representation(using: .png, properties: [:]),
+          (try? data.write(to: file)) != nil else { exit(5) }
+    let last = chat.posts.count - 1
+    let previous = chat.posts[last].attachment
+    chat.posts[last].attachment = Attachment(local: file)
+    try? await Task.sleep(for: .milliseconds(250))
+    guard let table = content.find(NSTableView.self),
+          let cell = table.view(atColumn: 0, row: last + 1, makeIfNecessary: true) as? MessageCell else { exit(144) }
+    cell.media.performClick(nil)
+
+    let original = window.frame
+    for compact in portrait ? [false] : [false, true] {
+        if compact { window.setContentSize(NSSize(width: 840, height: 600)) }
+        func fits(_ size: CGSize) -> Bool {
+            guard size.width <= content.bounds.width, size.height <= content.bounds.height else { return false }
+            if portrait { return size.height > content.bounds.height * 0.8 && size.width < size.height / 2 }
+            return size.width > content.bounds.width * 0.8 && (0...96).contains(size.height - size.width / 4)
+        }
+        for _ in 0..<30 {
+            try? await Task.sleep(for: .milliseconds(100))
+            if let viewer = window.attachedSheet?.contentView, fits(viewer.bounds.size) { break }
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard let viewer = window.attachedSheet?.contentView, fits(viewer.bounds.size) else {
+            print("FAIL image viewer", file.lastPathComponent, content.bounds.size, window.attachedSheet?.contentView?.bounds.size as Any)
+            exit(144)
+        }
+        let name = portrait ? "viewer-portrait" : compact ? "viewer-compact" : "viewer"
+        capture(viewer, at: "\(dir)/\(name)-\(dark ? "dark" : "light").png")
+    }
+    chat.viewedImage = nil
+    chat.posts[last].attachment = previous
+    try? await Task.sleep(for: .milliseconds(350))
+    window.setFrame(original, display: true)
 }

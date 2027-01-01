@@ -16,15 +16,31 @@ extension Chat {
 extension View {
     @MainActor func attachmentViewer(_ chat: Chat) -> some View {
         @Bindable var model = chat
-        return sheet(item: $model.viewedImage) { item in
-            ImageViewer(chat: chat, file: item.file)
+        return background {
+            GeometryReader { workspace in
+                let windowSize = workspace.size
+                Color.clear.sheet(item: $model.viewedImage) { item in
+                    ImageViewer(chat: chat, file: item.file, windowSize: windowSize)
+                }
+            }
         }
+    }
+}
+
+// Plain .fitted can keep the loading sheet's size. Changing this value asks
+// SwiftUI to measure the whole sheet again after decoding or window resizing.
+private struct ImageSheetSizing: PresentationSizing {
+    let imageSize: CGSize
+
+    nonisolated func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        ProposedViewSize(root.sizeThatFits(.unspecified))
     }
 }
 
 struct ImageViewer: View {
     let chat: Chat
     let file: Attachment
+    let windowSize: CGSize
     @Environment(\.dismiss) private var dismiss
     @ViewState private var bitmap: CGImage?
     @ViewState private var failed = false
@@ -32,11 +48,25 @@ struct ImageViewer: View {
     @ViewState private var zoom: CGFloat = 1
     @GestureState private var magnification: CGFloat = 1
 
+    static func fittedSize(_ image: CGSize, in window: CGSize) -> CGSize {
+        // Leave 24 points around the sheet and 56 for its controls.
+        let scale = min(max(1, window.width - 48) / image.width,
+                        max(1, window.height - 104) / image.height)
+        return CGSize(width: image.width * scale, height: image.height * scale)
+    }
+
     var body: some View {
+        let size = bitmap.map {
+            Self.fittedSize(CGSize(width: $0.width, height: $0.height), in: windowSize)
+        } ?? CGSize(width: 480, height: 168)
+        let compact = size.width < 400
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text(file.name).font(.headline).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 16)
+                if !compact {
+                    Text(file.name).font(.headline).lineLimit(1).truncationMode(.middle)
+                        .layoutPriority(-1).help(file.name)
+                    Spacer(minLength: 16)
+                }
                 HStack(spacing: 4) {
                     Button("Zoom out", systemImage: "minus.magnifyingglass") { zoom = max(1, zoom / 2) }
                         .keyboardShortcut("-").disabled(zoom == 1)
@@ -47,43 +77,49 @@ struct ImageViewer: View {
                 }
                 .labelStyle(.iconOnly)
                 .disabled(bitmap == nil)
-                Button("Save As…", systemImage: "square.and.arrow.down") { chat.download(file) }
-                    .keyboardShortcut("s")
+                if compact { Spacer(minLength: 0) }
+                Button { chat.download(file) } label: {
+                    if compact { Image(systemName: "square.and.arrow.down").accessibilityLabel("Save As…") }
+                    else { Label("Save As…", systemImage: "square.and.arrow.down") }
+                }
+                .keyboardShortcut("s").help("Save As…")
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(12)
+            .gridProbe("image-controls", area: "viewer")
             Divider()
-            GeometryReader { proxy in
-                ZStack {
-                    Ink.rail
-                    if let bitmap {
-                        let ratio = min(proxy.size.width / CGFloat(bitmap.width), proxy.size.height / CGFloat(bitmap.height))
-                        let scale = ratio * min(8, max(1, zoom * magnification))
-                        ScrollView([.horizontal, .vertical]) {
-                            Image(decorative: bitmap, scale: 1)
-                                .resizable()
-                                .frame(width: CGFloat(bitmap.width) * scale, height: CGFloat(bitmap.height) * scale)
-                                .accessibilityLabel(file.name)
-                        }
-                        .defaultScrollAnchor(.center)
-                        .simultaneousGesture(MagnifyGesture()
-                            .updating($magnification) { value, state, _ in state = value.magnification }
-                            .onEnded { zoom = min(8, max(1, zoom * $0.magnification)) })
-                        .onTapGesture(count: 2) { zoom = zoom == 1 ? 2 : 1 }
-                    } else if failed {
-                        VStack(spacing: 12) {
-                            Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
-                            Text("Couldn’t open this image.")
-                            Button("Try Again") { attempt += 1 }
-                        }
-                    } else {
-                        ProgressView("Opening image…")
+            ZStack {
+                Ink.rail
+                if let bitmap {
+                    let scale = min(8, max(1, zoom * magnification))
+                    ScrollView([.horizontal, .vertical]) {
+                        Image(decorative: bitmap, scale: 1)
+                            .resizable()
+                            .frame(width: size.width * scale, height: size.height * scale)
+                            .accessibilityLabel(file.name)
                     }
+                    .defaultScrollAnchor(.center)
+                    .simultaneousGesture(MagnifyGesture()
+                        .updating($magnification) { value, state, _ in state = value.magnification }
+                        .onEnded { zoom = min(8, max(1, zoom * $0.magnification)) })
+                    .onTapGesture(count: 2) { zoom = zoom == 1 ? 2 : 1 }
+                } else if failed {
+                    VStack(spacing: 12) {
+                        Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
+                        Text("Couldn’t open this image.")
+                        Button("Try Again") { attempt += 1 }
+                    }
+                } else {
+                    ProgressView("Opening image…")
                 }
             }
+            .frame(height: size.height)
+            .gridProbe("image-viewport", area: "viewer")
         }
+        .frame(width: max(256, size.width))
+        .gridArea("viewer", inset: 0)
         .background(Ink.canvas)
-        .frame(minWidth: 520, idealWidth: 800, minHeight: 320, idealHeight: 520)
+        .presentationSizing(ImageSheetSizing(imageSize: size))
         .task(id: attempt) {
             failed = false
             do {

@@ -16,6 +16,16 @@ private actor ImageProbe {
 }
 
 func checkImageQueue() async {
+    let window = CGSize(width: 1248, height: 904)
+    let panorama = CGSize(width: 2400, height: 480)
+    let portrait = CGSize(width: 300, height: 1200)
+    let photo = CGSize(width: 1024, height: 768)
+    guard ImageViewer.fittedSize(panorama, in: window) == CGSize(width: 1200, height: 240),
+          ImageViewer.fittedSize(portrait, in: window) == CGSize(width: 200, height: 800),
+          ImageViewer.fittedSize(photo, in: CGSize(width: 1248, height: 872)) == photo,
+          ImageViewer.fittedSize(panorama, in: CGSize(width: 848, height: 600)) == CGSize(width: 800, height: 160)
+    else { exit(56) }
+
     let pictures = Pictures()
     let probe = ImageProbe()
     var jobs = [Task<Void, Never>]()
